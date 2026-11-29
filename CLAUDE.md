@@ -20,7 +20,7 @@ This repo benchmarks build speed of **Maven, JeKa and Gradle** on the same small
 - Maven uses the `native` profile from `spring-boot-starter-parent` (`-Pnative`).
 - Since JeKa 0.11.7x, `pack` no longer runs tests; use `project: build` (cleans `jeka-output/`, compiles, tests, packs) to match Maven `package` / Gradle `build`.
 - JeKa `--clean` only deletes `jeka-output/`; dependency resolution results are cached in `.jeka-work/` (`project-dep-resolution-cache`). For cold (zero-cache) measurements, JeKa commands must also pass `--clean-work` so classpath resolution is not reused; the regular (warm) measurements use the commands as listed below.
-- Versions in use: Java 25 (Gradle toolchain, pom `java.version`, `jeka.java.version`), GraalVM 25 (JeKa's default for `native: compile`), Maven 3.10.2, JeKa 0.11.72, Gradle 9.9.3, Spring Boot 4.2.0 (Jackson 3, i.e. `tools.jackson.*` packages). The README measurement tables were taken with the older versions (Maven 3.9.9, JeKa 0.11.12, Gradle 8.12, Boot 3.4.1).
+- Versions in use: Java 25 (Gradle toolchain, pom `java.version`, `jeka.java.version`; JeKa builds on a GraalVM JDK via `jeka.java.distrib=graalvm`), GraalVM 25, Maven 3.10.2, JeKa 0.11.72, Gradle 9.9.3, Spring Boot 4.2.0 (Jackson 3, i.e. `tools.jackson.*` packages). The README measurement tables were taken with the older versions (Maven 3.9.9, JeKa 0.11.12, Gradle 8.12, Boot 3.4.1).
 
 ## Benchmarked commands
 
@@ -37,14 +37,16 @@ Use the local wrappers (`./mvnw`, `./jeka`, `./gradlew`; on Windows `.\jeka.ps1`
 
 Running a single test: `./mvnw test -Dtest=JacksonRuntimeHintsUnitTest`, `./gradlew test -PdisableNative --tests '*JacksonRuntimeHintsUnitTest'`.
 
-JeKa provisions its own JDK and GraalVM. Maven and Gradle need JDK 25 on `JAVA_HOME` (Gradle has no toolchain auto-provisioning configured) and GraalVM 25 for native builds:
+JeKa provisions its own JDK and GraalVM. Maven and Gradle need JDK 25 on `JAVA_HOME` (the README uses GraalVM 25 for both) (Gradle has no toolchain auto-provisioning configured) and GraalVM 25 for native builds:
 ```shell
-export JAVA_HOME=~/.jeka/cache/jdks/temurin-25
+export JAVA_HOME=~/.jeka/cache/jdks/graalvm-25
 export GRAALVM_HOME=~/.jeka/cache/jdks/graalvm-25
 export PATH=$PATH:$GRAALVM_HOME/bin
 ```
 
-Methodology (from README): each action is run twice per tool and only the second measure is kept; timed with `time` (macOS) or `Measure-Command { ... | Out-Default }` (PowerShell). `clean-caches.sh` wipes Maven/JeKa/Gradle caches and Docker images/builder cache for the "Zero Cache" measurements — it is destructive to the user's global `~/.m2`, `~/.jeka`, `~/.gradle` caches.
+Methodology (from README): each action is run twice per tool and only the second measure is kept; timed with `time` (macOS) or `Measure-Command { ... | Out-Default }` (PowerShell). `clean-caches` wipes Maven/JeKa/Gradle caches (its Gradle paths are version-specific: keep them in sync with the wrapper version) and Docker images/builder cache for the zero-cache measurements — it is destructive to the user's global `~/.m2`, `~/.jeka`, `~/.gradle` caches.
+
+The GitHub pipeline measurements come from `.github/workflows/` (`all-caches.yml`, `global-caches.yml`, `zero-cache.yml`, on GraalVM via `graalvm/setup-graalvm`; `all-caches` runs on every push/PR, the others are manual). They repeat the benchmarked commands, so keep them in sync with the README command table and the Java version. `README-old.md` is the previous README, kept for reference.
 
 ## App notes
 
