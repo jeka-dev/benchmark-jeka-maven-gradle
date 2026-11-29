@@ -1,0 +1,46 @@
+# Checks that the three builds still pass on every push/PR.
+# Not a measurement: benchmark figures come from global-caches.yml and zero-cache.yml.
+name: build-check
+on: [push, pull_request]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: '25'
+          distribution: 'graalvm'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Restore cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.m2
+            ~/.jeka/cache
+            ~/.gradle/caches
+          key: ${{ runner.os }}-build-check
+
+      - name: Maven build jar
+        run: ./mvnw clean package
+      - name: Jeka build jar
+        run: "./jeka project: build --duration"
+      - name: Gradle build jar
+        run: ./gradlew clean build -PdisableNative
+
+      - name: Maven JVM Docker
+        run: ./mvnw clean spring-boot:build-image
+      - name: Jeka JVM Docker
+        run: "./jeka test docker: build --clean --duration"
+      - name: Gradle JVM Docker
+        run: ./gradlew clean bootBuildImage -PdisableNative
+
+      - name: Save cache
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.m2
+            ~/.jeka/cache
+            ~/.gradle/caches
+          key: ${{ runner.os }}-build-check

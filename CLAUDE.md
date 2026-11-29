@@ -20,7 +20,7 @@ This repo benchmarks build speed of **Maven, JeKa and Gradle** on the same small
 - Maven uses the `native` profile from `spring-boot-starter-parent` (`-Pnative`).
 - Since JeKa 0.11.7x, `pack` no longer runs tests; use `project: build` (cleans `jeka-output/`, compiles, tests, packs) to match Maven `package` / Gradle `build`.
 - JeKa `--clean` only deletes `jeka-output/`; dependency resolution results are cached in `.jeka-work/` (`project-dep-resolution-cache`). For cold (zero-cache) measurements, JeKa commands must also pass `--clean-work` so classpath resolution is not reused; the regular (warm) measurements use the commands as listed below.
-- Versions in use: Java 25 (Gradle toolchain, pom `java.version`, `jeka.java.version`; JeKa builds on a GraalVM JDK via `jeka.java.distrib=graalvm`), GraalVM 25, Maven 3.10.2, JeKa 0.11.72, Gradle 9.9.3, Spring Boot 4.2.0 (Jackson 3, i.e. `tools.jackson.*` packages). The README measurement tables were taken with the older versions (Maven 3.9.9, JeKa 0.11.12, Gradle 8.12, Boot 3.4.1).
+- Versions in use: Java 25 (Gradle toolchain, pom `java.version`, `jeka.java.version`; JeKa builds on a GraalVM JDK via `jeka.java.distrib=graalvm`), GraalVM 25, Maven 3.10.2, JeKa 0.11.72, Gradle 9.9.3, Spring Boot 4.2.0 (Jackson 3, i.e. `tools.jackson.*` packages). The README result tables are empty pending a re-run with JeKa 0.11.73 (see its "Run plan" section); the previous results (Maven 3.9.9, JeKa 0.11.12, Gradle 8.12, Boot 3.4.1) sit in collapsed sections.
 
 ## Benchmarked commands
 
@@ -46,8 +46,7 @@ export PATH=$PATH:$GRAALVM_HOME/bin
 
 Methodology (from README): each action is run twice per tool and only the second measure is kept; timed with `time` (macOS) or `Measure-Command { ... | Out-Default }` (PowerShell). `clean-caches` wipes Maven/JeKa/Gradle caches (its Gradle paths are version-specific: keep them in sync with the wrapper version) and Docker images/builder cache for the zero-cache measurements — it is destructive to the user's global `~/.m2`, `~/.jeka`, `~/.gradle` caches.
 
-The GitHub pipeline measurements come from `.github/workflows/` (`all-caches.yml`, `global-caches.yml`, `zero-cache.yml`, on GraalVM via `graalvm/setup-graalvm`; `all-caches` runs on every push/PR, the others are manual). They repeat the benchmarked commands, so keep them in sync with the README command table and the Java version. `README-old.md` is the previous README, kept for reference.
-
+The GitHub pipeline measurements come from `.github/workflows/global-caches.yml` and `zero-cache.yml` (manual, on GraalVM via `graalvm/setup-graalvm`; `zero-cache` runs `./clean-caches` before every Docker/native step). `build-check.yml` runs on every push/PR and only checks that the JAR and JVM Docker builds pass; it is not a measurement. The workflows repeat the benchmarked commands, so keep them in sync with the README command table and the Java version.
 ## App notes
 
 - Sources live in `src/main/java/com/baeldung/sample`; GraphQL schema in `src/main/resources/graphql/todo.graphqls`.

@@ -22,6 +22,9 @@ rm -rf .gradle
 docker builder prune -a -f
 docker rmi -f paketobuildpacks/run-jammy-tiny:latest 2>/dev/null || true
 docker rmi -f paketobuildpacks/builder-jammy-java-tiny:latest 2>/dev/null || true
-docker rmi -f eclipse-temurin:23-jre-alpine:latest 2>/dev/null || true
+# JeKa JVM images use an eclipse-temurin base whose tag follows the Java version: remove any of them
+docker images --format '{{.Repository}}:{{.Tag}}' | grep '^eclipse-temurin:' | while read -r img; do
+  docker rmi -f "$img" 2>/dev/null || true
+done
 
 

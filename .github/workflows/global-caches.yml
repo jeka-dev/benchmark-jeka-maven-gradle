@@ -24,7 +24,7 @@ jobs:
           path: |
             ~/.m2
             ~/.jeka/cache
-            ~/.gradle/cache
+            ~/.gradle/caches
           key: ${{ runner.os }}-global-caches
 
       - name: Prefetch dependencies
@@ -52,7 +52,7 @@ jobs:
       - name: Jeka native Docker
         run: "./jeka test docker: buildNative --clean --duration"
       - name: Gradle native Docker
-        run: ./gradlew clean clean bootBuildImage
+        run: ./gradlew clean bootBuildImage
 
       - name: Maven native exec
         run: ./mvnw -Pnative native:compile
@@ -67,5 +67,5 @@ jobs:
           path: |
             ~/.m2
             ~/.jeka/cache
-            ~/.gradle/cache
+            ~/.gradle/caches
           key: ${{ runner.os }}-global-caches

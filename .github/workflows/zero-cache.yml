@@ -25,32 +25,41 @@ jobs:
       - name: Gradle build jar
         run: ./gradlew clean build -PdisableNative
 
-      - name: clean cache
-        run : ./clean-caches
-
+      - name: Clean caches before Maven JVM Docker
+        run: ./clean-caches
       - name: Maven JVM Docker
         run: ./mvnw clean spring-boot:build-image
+      - name: Clean caches before Jeka JVM Docker
+        run: ./clean-caches
       - name: Jeka JVM Docker
         run: "./jeka test docker: build --clean --duration"
+      - name: Clean caches before Gradle JVM Docker
+        run: ./clean-caches
       - name: Gradle JVM Docker
         run: ./gradlew clean bootBuildImage -PdisableNative
 
-      - name: clean cache
+      - name: Clean caches before Maven native Docker
         run: ./clean-caches
-
       - name: Maven native Docker
         run: ./mvnw clean -Pnative spring-boot:build-image
+      - name: Clean caches before Jeka native Docker
+        run: ./clean-caches
       - name: Jeka native Docker
         run: "./jeka test docker: buildNative --clean --duration"
-      - name: Gradle native Docker
-        run: ./gradlew clean clean bootBuildImage
-
-      - name: clean cache
+      - name: Clean caches before Gradle native Docker
         run: ./clean-caches
+      - name: Gradle native Docker
+        run: ./gradlew clean bootBuildImage
 
+      - name: Clean caches before Maven native exec
+        run: ./clean-caches
       - name: Maven native exec
         run: ./mvnw -Pnative native:compile
+      - name: Clean caches before Jeka native exec
+        run: ./clean-caches
       - name: Jeka native exec
         run: "./jeka native: compile --duration"
+      - name: Clean caches before Gradle native exec
+        run: ./clean-caches
       - name: Gradle native exec
         run: ./gradlew nativeCompile
