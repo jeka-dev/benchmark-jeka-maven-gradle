@@ -8,32 +8,32 @@ This repo benchmarks build speed of **Maven, JeKa and Gradle** on the same small
 
 ## Three parallel build definitions (keep in sync)
 
-| Tool   | Config files                               | Output dir     |
-|--------|--------------------------------------------|----------------|
-| Maven  | `pom.xml`, `mvnw`, `.mvn/wrapper/`         | `target/`      |
+| Tool   | Config files                                              | Output dir                    |
+|--------|-----------------------------------------------------------|-------------------------------|
+| Maven  | `pom.xml`, `mvnw`, `.mvn/wrapper/`                        | `target/`                     |
 | JeKa   | `jeka.properties`, `jeka.project.deps`, `jeka`/`jeka.ps1` | `jeka-output/`, `.jeka-work/` |
-| Gradle | `build.gradle`, `gradlew`, `gradle/wrapper/` | `build/`, `.gradle/` |
+| Gradle | `build.gradle`, `gradlew`, `gradle/wrapper/`              | `build/`, `.gradle/`          |
 
 - Dependencies are declared three times: `pom.xml`, `build.gradle`, and `jeka.project.deps` (JeKa's dependency file, with `[version]` for the Boot BOM and `[compile]`/`[runtime]`/`[test]` sections). Adding/upgrading a dependency means editing all three.
 - JeKa has no build class: it uses the `project` KBean (default) plus the `springboot` plugin injected via `jeka.properties` (`jeka.inject.classpath=dev.jeka:springboot-plugin`, `@springboot=`).
 - Gradle applies the GraalVM native plugin unless `-PdisableNative` is passed; JVM-only Gradle runs in the benchmark therefore use that flag.
 - Maven uses the `native` profile from `spring-boot-starter-parent` (`-Pnative`).
 - Since JeKa 0.11.7x, `pack` no longer runs tests; use `project: build` (cleans `jeka-output/`, compiles, tests, packs) to match Maven `package` / Gradle `build`.
-- JeKa `--clean` only deletes `jeka-output/`; dependency resolution results are cached in `.jeka-work/` (`project-dep-resolution-cache`). Benchmarked "from scratch" JeKa commands must also pass `--clean-work` so classpath resolution is not reused.
+- JeKa `--clean` only deletes `jeka-output/`; dependency resolution results are cached in `.jeka-work/` (`project-dep-resolution-cache`). For cold (zero-cache) measurements, JeKa commands must also pass `--clean-work` so classpath resolution is not reused; the regular (warm) measurements use the commands as listed below.
 - Versions in use: Java 25 (Gradle toolchain, pom `java.version`, `jeka.java.version`), GraalVM 25 (JeKa's default for `native: compile`), Maven 3.10.2, JeKa 0.11.72, Gradle 9.9.3, Spring Boot 4.2.0 (Jackson 3, i.e. `tools.jackson.*` packages). The README measurement tables were taken with the older versions (Maven 3.9.9, JeKa 0.11.12, Gradle 8.12, Boot 3.4.1).
 
 ## Benchmarked commands
 
 Use the local wrappers (`./mvnw`, `./jeka`, `./gradlew`; on Windows `.\jeka.ps1` / `gradlew.bat` / `mvnw.cmd`).
 
-| Action              | Maven                                    | JeKa                                            | Gradle                                 |
-|---------------------|------------------------------------------|-------------------------------------------------|----------------------------------------|
-| Clean               | `clean`                                  | `--clean --clean-work`                          | `clean`                                |
-| Compile             | `clean compile`                          | `--clean --clean-work compile`                  | `clean compileJava`                    |
-| Jar incl. tests     | `clean package`                          | `--clean-work project: build`                   | `clean build -PdisableNative`          |
-| Native executable   | `-Pnative native:compile`                | `native: compile`                               | `nativeCompile`                        |
-| Docker JVM image    | `clean spring-boot:build-image`          | `--clean --clean-work test docker: build`       | `clean bootBuildImage -PdisableNative` |
-| Docker native image | `clean -Pnative spring-boot:build-image` | `--clean --clean-work test docker: buildNative` | `clean bootBuildImage`                 |
+| Action              | Maven                                    | JeKa                               | Gradle                                 |
+|---------------------|------------------------------------------|------------------------------------|----------------------------------------|
+| Clean               | `clean`                                  | `--clean`                          | `clean`                                |
+| Compile             | `clean compile`                          | `--clean compile`                  | `clean compileJava`                    |
+| Jar incl. tests     | `clean package`                          | `project: build`                   | `clean build -PdisableNative`          |
+| Native executable   | `-Pnative native:compile`                | `native: compile`                  | `nativeCompile`                        |
+| Docker JVM image    | `clean spring-boot:build-image`          | `--clean test docker: build`       | `clean bootBuildImage -PdisableNative` |
+| Docker native image | `clean -Pnative spring-boot:build-image` | `--clean test docker: buildNative` | `clean bootBuildImage`                 |
 
 Running a single test: `./mvnw test -Dtest=JacksonRuntimeHintsUnitTest`, `./gradlew test -PdisableNative --tests '*JacksonRuntimeHintsUnitTest'`.
 
