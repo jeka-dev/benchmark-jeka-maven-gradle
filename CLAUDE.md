@@ -1,0 +1,49 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Purpose
+
+This repo benchmarks build speed of **Maven, JeKa and Gradle** on the same small Spring Boot 3.4.1 app (a TODO/User API exposed via REST and GraphQL). The app itself is incidental; the deliverable is the measurement tables in `README.md`. Any change to the app or build config must be applied equivalently to all three build definitions, otherwise the benchmark is no longer comparable.
+
+## Three parallel build definitions (keep in sync)
+
+| Tool   | Config files                               | Output dir     |
+|--------|--------------------------------------------|----------------|
+| Maven  | `pom.xml`, `mvnw`, `.mvn/wrapper/`         | `target/`      |
+| JeKa   | `jeka.properties`, `dependencies.txt`, `jeka`/`jeka.ps1` | `jeka-output/`, `.jeka-work/` |
+| Gradle | `build.gradle`, `gradlew`, `gradle/wrapper/` | `build/`, `.gradle/` |
+
+- Dependencies are declared three times: `pom.xml`, `build.gradle`, and `dependencies.txt` (JeKa's dependency file, with `==== COMPILE/RUNTIME/TEST ====` sections). Adding/upgrading a dependency means editing all three.
+- JeKa has no build class: it uses the `project` KBean (default) plus the `springboot` plugin injected via `jeka.properties` (`jeka.inject.classpath=dev.jeka:springboot-plugin`, `@springboot=`).
+- Gradle applies the GraalVM native plugin unless `-PdisableNative` is passed; JVM-only Gradle runs in the benchmark therefore use that flag.
+- Maven uses the `native` profile from `spring-boot-starter-parent` (`-Pnative`).
+- Versions in use: Java 21 (toolchain/`jeka.java.version`), GraalVM 23, Maven 3.9.9, JeKa 0.11.12, Gradle 8.12.
+
+## Benchmarked commands
+
+Use the local wrappers (`./mvnw`, `./jeka`, `./gradlew`; on Windows `.\jeka.ps1` / `gradlew.bat` / `mvnw.cmd`).
+
+| Action                       | Maven                                    | JeKa                               | Gradle                                 |
+|------------------------------|------------------------------------------|------------------------------------|----------------------------------------|
+| Clean                        | `clean`                                  | `--clean`                          | `clean`                                |
+| Compile                      | `clean compile`                          | `--clean compile`                  | `clean compileJava`                    |
+| Jar incl. tests              | `clean package`                          | `--clean pack`                     | `clean build -PdisableNative`          |
+| Native executable            | `-Pnative native:compile`                | `native: compile`                  | `nativeCompile`                        |
+| Docker JVM image             | `clean spring-boot:build-image`          | `--clean test docker: build`       | `clean bootBuildImage -PdisableNative` |
+| Docker native image          | `clean -Pnative spring-boot:build-image` | `--clean test docker: buildNative` | `clean bootBuildImage`                 |
+
+Running a single test: `./mvnw test -Dtest=JacksonRuntimeHintsUnitTest`, `./gradlew test -PdisableNative --tests '*JacksonRuntimeHintsUnitTest'`.
+
+For Maven/Gradle native builds, GraalVM must be on the path:
+```shell
+export GRAALVM_HOME=~/.jeka/cache/jdks/graalvm-23
+export PATH=$PATH:$GRAALVM_HOME/bin
+```
+
+Methodology (from README): each action is run twice per tool and only the second measure is kept; timed with `time` (macOS) or `Measure-Command { ... | Out-Default }` (PowerShell). `clean-caches.sh` wipes Maven/JeKa/Gradle caches and Docker images/builder cache for the "Zero Cache" measurements — it is destructive to the user's global `~/.m2`, `~/.jeka`, `~/.gradle` caches.
+
+## App notes
+
+- Sources live in `src/main/java/com/baeldung/sample`; GraphQL schema in `src/main/resources/graphql/todo.graphqls`.
+- Jackson uses `SNAKE_CASE` naming (`application.yml`). Because native images need it, `JacksonRuntimeHints` and `GraphQlRuntimeHints` register reflection/resource hints via `@ImportRuntimeHints`; keep these in mind when adding classes or resources that must work in the native build.
