@@ -4,10 +4,14 @@ Benchmark build speed on a diifreent scenario of a given Spring-Boot app.
 
 The application is a TODO list accessible via REST and GraphQL APIs.
 
-## Setup graalvm for Maven and Gradle
+## Setup JDK and GraalVM for Maven and Gradle
+
+The project targets Java 25. JeKa downloads its own JDK (`jeka.java.version`) and GraalVM,
+but Maven and Gradle need a JDK 25 on `JAVA_HOME`, and GraalVM 25 for native builds.
 
 ```shell
-export GRAALVM_HOME=~/.jeka/cache/jdks/graalvm-23
+export JAVA_HOME=~/.jeka/cache/jdks/temurin-25
+export GRAALVM_HOME=~/.jeka/cache/jdks/graalvm-25
 export PATH=$PATH:$GRAALVM_HOME/bin
 ```
 
@@ -33,14 +37,14 @@ SpringBoot: 3.4.1
 
 ## Command lines:
 
-|                                             | Maven                                    | Jeka                               | Gradle                                 |
-|---------------------------------------------|------------------------------------------|------------------------------------|----------------------------------------|
-| Clean                                       | `clean`                                  | `--clean`                          | `clean`                                |
-| Compile                                     | `clean compile`                          | `--clean compile`                  | `clean compileJava`                    |
-| Create Jar from scratch (including tests)   | `clean package`                          | `--clean test pack`                | `clean build -PdisableNative`          |
-| Create native executable from compiled jars | `-Pnative native:compile`                | `native: compile`                  | `nativeCompile`                        |
-| Create Docker JVM-based image from scratch  | `clean spring-boot:build-image`          | `--clean test docker: build`       | `clean bootBuildImage -PdisableNative` |
-| Create Docker native image from scratch     | `clean -Pnative spring-boot:build-image` | `--clean test docker: buildNative` | `clean bootBuildImage`                 |
+|                                             | Maven                                    | Jeka                                            | Gradle                                 |
+|---------------------------------------------|------------------------------------------|-------------------------------------------------|----------------------------------------|
+| Clean                                       | `clean`                                  | `--clean --clean-work`                          | `clean`                                |
+| Compile                                     | `clean compile`                          | `--clean --clean-work compile`                  | `clean compileJava`                    |
+| Create Jar from scratch (including tests)   | `clean package`                          | `--clean-work project: build`                   | `clean build -PdisableNative`          |
+| Create native executable from compiled jars | `-Pnative native:compile`                | `native: compile`                               | `nativeCompile`                        |
+| Create Docker JVM-based image from scratch  | `clean spring-boot:build-image`          | `--clean --clean-work test docker: build`       | `clean bootBuildImage -PdisableNative` |
+| Create Docker native image from scratch     | `clean -Pnative spring-boot:build-image` | `--clean --clean-work test docker: buildNative` | `clean bootBuildImage`                 |
 
 
 ## Measures running on Apple M4 pro, RAM 48 GB:
