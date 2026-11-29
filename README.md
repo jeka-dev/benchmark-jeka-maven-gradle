@@ -37,7 +37,7 @@ SpringBoot: 3.4.1
 |---------------------------------------------|------------------------------------------|------------------------------------|----------------------------------------|
 | Clean                                       | `clean`                                  | `--clean`                          | `clean`                                |
 | Compile                                     | `clean compile`                          | `--clean compile`                  | `clean compileJava`                    |
-| Create Jar from scratch (including tests)   | `clean package`                          | `--clean pack`                     | `clean build -PdisableNative`          |
+| Create Jar from scratch (including tests)   | `clean package`                          | `--clean test pack`                | `clean build -PdisableNative`          |
 | Create native executable from compiled jars | `-Pnative native:compile`                | `native: compile`                  | `nativeCompile`                        |
 | Create Docker JVM-based image from scratch  | `clean spring-boot:build-image`          | `--clean test docker: build`       | `clean bootBuildImage -PdisableNative` |
 | Create Docker native image from scratch     | `clean -Pnative spring-boot:build-image` | `--clean test docker: buildNative` | `clean bootBuildImage`                 |

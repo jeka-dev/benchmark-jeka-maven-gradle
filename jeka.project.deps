@@ -1,0 +1,10 @@
+[version]
+org.springframework.boot:spring-boot-dependencies::pom:4.2.0
+
+[compile]
+org.springframework.boot:spring-boot-starter-webmvc
+org.springframework.boot:spring-boot-starter-graphql
+org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1
+
+[test]
+org.springframework.boot:spring-boot-starter-test

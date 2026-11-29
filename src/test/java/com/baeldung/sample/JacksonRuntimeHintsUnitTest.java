@@ -1,6 +1,6 @@
 package com.baeldung.sample;
 
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.PropertyNamingStrategies;
 import org.junit.jupiter.api.Test;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.predicate.RuntimeHintsPredicates;
@@ -15,7 +15,7 @@ class JacksonRuntimeHintsUnitTest {
         final var hints = new RuntimeHints();
         final var expectSnakeCaseHint = RuntimeHintsPredicates
           .reflection()
-          .onField(PropertyNamingStrategies.class, "SNAKE_CASE");
+          .onFieldAccess(PropertyNamingStrategies.class, "SNAKE_CASE");
         // act
         new JacksonRuntimeHints.PropertyNamingStrategyRegistrar()
           .registerHints(hints, getClass().getClassLoader());

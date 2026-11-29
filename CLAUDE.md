@@ -4,21 +4,22 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Purpose
 
-This repo benchmarks build speed of **Maven, JeKa and Gradle** on the same small Spring Boot 3.4.1 app (a TODO/User API exposed via REST and GraphQL). The app itself is incidental; the deliverable is the measurement tables in `README.md`. Any change to the app or build config must be applied equivalently to all three build definitions, otherwise the benchmark is no longer comparable.
+This repo benchmarks build speed of **Maven, JeKa and Gradle** on the same small Spring Boot 4.2.0 app (a TODO/User API exposed via REST and GraphQL). The app itself is incidental; the deliverable is the measurement tables in `README.md`. Any change to the app or build config must be applied equivalently to all three build definitions, otherwise the benchmark is no longer comparable.
 
 ## Three parallel build definitions (keep in sync)
 
 | Tool   | Config files                               | Output dir     |
 |--------|--------------------------------------------|----------------|
 | Maven  | `pom.xml`, `mvnw`, `.mvn/wrapper/`         | `target/`      |
-| JeKa   | `jeka.properties`, `dependencies.txt`, `jeka`/`jeka.ps1` | `jeka-output/`, `.jeka-work/` |
+| JeKa   | `jeka.properties`, `jeka.project.deps`, `jeka`/`jeka.ps1` | `jeka-output/`, `.jeka-work/` |
 | Gradle | `build.gradle`, `gradlew`, `gradle/wrapper/` | `build/`, `.gradle/` |
 
-- Dependencies are declared three times: `pom.xml`, `build.gradle`, and `dependencies.txt` (JeKa's dependency file, with `==== COMPILE/RUNTIME/TEST ====` sections). Adding/upgrading a dependency means editing all three.
+- Dependencies are declared three times: `pom.xml`, `build.gradle`, and `jeka.project.deps` (JeKa's dependency file, with `[version]` for the Boot BOM and `[compile]`/`[runtime]`/`[test]` sections). Adding/upgrading a dependency means editing all three.
 - JeKa has no build class: it uses the `project` KBean (default) plus the `springboot` plugin injected via `jeka.properties` (`jeka.inject.classpath=dev.jeka:springboot-plugin`, `@springboot=`).
 - Gradle applies the GraalVM native plugin unless `-PdisableNative` is passed; JVM-only Gradle runs in the benchmark therefore use that flag.
 - Maven uses the `native` profile from `spring-boot-starter-parent` (`-Pnative`).
-- Versions in use: Java 21 (toolchain/`jeka.java.version`), GraalVM 23, Maven 3.9.9, JeKa 0.11.12, Gradle 8.12.
+- Since JeKa 0.11.7x, `pack` no longer runs tests; use `test pack` (or `build`) to match Maven `package` / Gradle `build`.
+- Versions in use: Java 21 (toolchain/`jeka.java.version`), GraalVM 23, Maven 3.10.2, JeKa 0.11.72, Gradle 9.9.3, Spring Boot 4.2.0 (Jackson 3, i.e. `tools.jackson.*` packages). The README measurement tables were taken with the older versions (Maven 3.9.9, JeKa 0.11.12, Gradle 8.12, Boot 3.4.1).
 
 ## Benchmarked commands
 
@@ -28,7 +29,7 @@ Use the local wrappers (`./mvnw`, `./jeka`, `./gradlew`; on Windows `.\jeka.ps1`
 |------------------------------|------------------------------------------|------------------------------------|----------------------------------------|
 | Clean                        | `clean`                                  | `--clean`                          | `clean`                                |
 | Compile                      | `clean compile`                          | `--clean compile`                  | `clean compileJava`                    |
-| Jar incl. tests              | `clean package`                          | `--clean pack`                     | `clean build -PdisableNative`          |
+| Jar incl. tests              | `clean package`                          | `--clean test pack`                   | `clean build -PdisableNative`          |
 | Native executable            | `-Pnative native:compile`                | `native: compile`                  | `nativeCompile`                        |
 | Docker JVM image             | `clean spring-boot:build-image`          | `--clean test docker: build`       | `clean bootBuildImage -PdisableNative` |
 | Docker native image          | `clean -Pnative spring-boot:build-image` | `--clean test docker: buildNative` | `clean bootBuildImage`                 |

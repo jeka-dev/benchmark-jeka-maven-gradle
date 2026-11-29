@@ -1,7 +1,7 @@
 package com.baeldung.sample;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.PropertyNamingStrategies;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -19,7 +19,7 @@ class JacksonAutoConfigurationIntegrationTest {
 
     @Test
     void shouldUseSnakeCasePropertyNamingStrategy() {
-        assertThat(mapper.getPropertyNamingStrategy())
+        assertThat(mapper.serializationConfig().getPropertyNamingStrategy())
           .isSameAs(PropertyNamingStrategies.SNAKE_CASE);
     }
 
