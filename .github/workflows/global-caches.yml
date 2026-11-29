@@ -36,7 +36,7 @@ jobs:
       - name: Maven build jar
         run: ./mvnw clean package
       - name: Jeka build jar
-        run: ./jeka project: build --duration
+        run: "./jeka project: build --duration"
       - name: Gradle build jar
         run: ./gradlew clean build -PdisableNative
 
