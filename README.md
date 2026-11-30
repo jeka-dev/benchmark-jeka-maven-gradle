@@ -4,8 +4,10 @@ How long do Maven, JeKa and Gradle take to build the same Spring Boot applicatio
 up to JVM and native Docker images?
 
 > [!IMPORTANT]
-> **Status: re-run planned for JeKa 0.11.73.**
-> The project has been upgraded to Java 25, Spring Boot 4.2.0, Maven 3.10.2 and Gradle 9.9.3.
+> **Status: re-run planned with the next JeKa release.**
+> The project has been upgraded to Java 25, Spring Boot 4.2.0, Maven 3.10.2, JeKa 0.11.73 and Gradle 9.9.3.
+> The final campaign waits for the JeKa release that fixes [jeka-dev/jeka#347](https://github.com/jeka-dev/jeka/issues/347)
+> (Ivy is still downloaded at startup with the native dependency engine).
 > The result tables below are empty until the new campaign is run (see [Run plan](#-run-plan)).
 > The previous results (Java 21, Maven 3.9.9, JeKa 0.11.12, Gradle 8.12, Spring Boot 3.4.1) are kept
 > in the collapsed sections, for comparison only.
@@ -56,12 +58,14 @@ validation, in-memory repository, service, REST and GraphQL controllers.
 |-------------|-----------------|----------------|
 | Java        | 21 (GraalVM)    | 25 (GraalVM)   |
 | Maven       | 3.9.9           | 3.10.2         |
-| JeKa        | 0.11.12         | **0.11.73**    |
+| JeKa        | 0.11.12         | **0.11.73**, then the release fixing #347 |
 | Gradle      | 8.12            | 9.9.3          |
 | Spring Boot | 3.4.1           | 4.2.0          |
 
-All three tools build on the same GraalVM 25 JDK. JeKa provisions it itself; Maven and Gradle are pointed
-at the same installation:
+All three tools build on the same GraalVM 25 JDK. Locally, JeKa provisions it and Maven and Gradle are pointed
+at the same installation (below). On CI, `graalvm/setup-graalvm` installs a pinned GraalVM (25.0.4) and
+`JEKA_JDK_HOME` makes JeKa run on it too, instead of downloading its own. The exact GraalVM version and the CPU
+architecture differ between local runs and CI, so the two are never compared with each other.
 
 ```shell
 export JAVA_HOME=~/.jeka/cache/jdks/graalvm-25
@@ -85,7 +89,7 @@ Run with the wrappers: `./mvnw`, `./jeka`, `./gradlew` (Windows: `mvnw.cmd`, `.\
 | Clean                                    | `clean`                                  | `--clean`                          | `clean`                                |
 | Compile                                  | `clean compile`                          | `--clean compile`                  | `clean compileJava`                    |
 | Build JAR from scratch (incl. tests)     | `clean package`                          | `project: build`                   | `clean build -PdisableNative`          |
-| Native executable from compiled classes  | `-Pnative native:compile`                | `native: compile`                  | `nativeCompile`                        |
+| Native executable from compiled classes  | `-Pnative native:compile`                | `native: compile`                  | `nativeCompile` (`--rerun-tasks` when warm) |
 | JVM Docker image from scratch            | `clean spring-boot:build-image`          | `--clean test docker: build`       | `clean bootBuildImage -PdisableNative` |
 | Native Docker image from scratch         | `clean -Pnative spring-boot:build-image` | `--clean test docker: buildNative` | `clean bootBuildImage`                 |
 
@@ -99,10 +103,16 @@ Notes:
 
 - **Warm runs**: each command is run twice in a row; only the **second** time is recorded.
   The first run absorbs one-off costs (wrapper download, dependency fetch, daemon start).
+  On macOS and Linux, `./bench-local` runs the whole local campaign this way and writes the results
+  (`summary.tsv`), image and native binary sizes, environment and logs to `bench-results/<date>/`.
 - **Cold runs**: `./clean-caches` is executed before each single command, which is then recorded as is.
   ⚠️ This script wipes the global `~/.m2`, `~/.jeka` and `~/.gradle` caches and the Docker build cache.
-- **Timing**: `time ./mvnw ...` on macOS, `Measure-Command { .\mvnw.cmd ... | Out-Default }` on Windows PowerShell.
-  On CI, the GitHub step duration is used.
+- **Timing**: wall-clock time of each command (`./bench-local` on macOS/Linux,
+  `Measure-Command { .\mvnw.cmd ... | Out-Default }` on Windows PowerShell).
+- **CI**: GitHub runner speed varies by 25 to 45 % from one run to another. Each benchmark workflow therefore runs
+  **3 identical jobs** on 3 runners, and each step is reported as the **median** of the 3 GitHub step durations
+  (`./ci-report <run-id>` prints median, min and max). Tools are compared within the same context, never
+  across runs or contexts.
 - **Environment**: commands are launched from a terminal with no other heavy process running,
   Docker Desktop started, and the same `JAVA_HOME` for every tool.
 - **Order**: for each action, tools run in the order Maven → JeKa → Gradle. No tool may benefit from a Docker image
@@ -111,19 +121,28 @@ Notes:
   in the prefetch step.
 - **Gradle native executable**: `nativeCompile` is incremental, so a second warm run is `UP-TO-DATE` and measures
   nothing. Warm local runs therefore use `./gradlew nativeCompile --rerun-tasks`.
+- **Image sizes**: Maven and Gradle tag the JVM and the native image the same way, so each size is read right after
+  its build (`images.tsv` in `./bench-local` results). Sizes depend on the Docker image store (classic vs containerd),
+  which is noted with the results.
+- **Apple Silicon**: native builds must run from an arm64 shell (`./bench-local` re-launches itself with `arch -arm64`
+  when started under Rosetta).
 
 ## 🗓️ Run plan
 
 1. ✅ **Upgrade JeKa**: `jeka.version=0.11.73` in `jeka.properties`, with the native dependency engine
    (`jeka.dep.engine=native`, instead of the default Ivy engine). The commands above are unchanged.
-2. **Smoke test** each tool: `./mvnw clean package`, `./jeka project: build`, `./gradlew clean build -PdisableNative`,
+2. ✅ **Dry run** of the whole campaign (local and CI) with JeKa 0.11.73, to validate the scripts and workflows.
+   It revealed the Ivy download fixed by [#347](https://github.com/jeka-dev/jeka/issues/347); its figures are not published.
+3. **Upgrade JeKa** to the release fixing #347 (`jeka.version` in `jeka.properties`).
+4. **Smoke test** each tool: `./mvnw clean package`, `./jeka project: build`, `./gradlew clean build -PdisableNative`,
    then one native Docker build per tool. Run the app image once to check it starts.
-3. **Local, macOS** (Apple M4 Pro, 48 GB): run every action, warm, for Maven, JeKa, Gradle and Gradle `--no-daemon`.
-4. **Local, Windows** (Intel i7-1165G7, 16 GB): same as step 3.
-5. **CI**: trigger `global-caches` and `zero-cache` **twice** each and keep the second run
-   (for `global-caches`, the first run only fills the cache).
-6. **Image sizes**: `docker images` after the builds, and note each image's base image.
-7. Fill in the tables below, then rewrite the observations from the new figures only.
+5. **Local, macOS** (Apple M4 Pro, 48 GB): `./bench-local` (Maven, JeKa, Gradle and Gradle `--no-daemon`, warm).
+6. **Local, Windows** (Intel i7-1165G7, 16 GB): same actions, timed with `Measure-Command`.
+7. **CI**: trigger `zero-cache` once, and `global-caches` once to fill the cache and once more to measure
+   (when the build files have not changed since the last run, the cache already exists and one trigger is enough).
+   Read each run with `./ci-report <run-id>`.
+8. Fill in the tables below (with image sizes and their base image), then rewrite the observations
+   from the new figures only.
 
 ---
 

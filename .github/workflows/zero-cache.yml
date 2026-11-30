@@ -3,12 +3,19 @@ on:
   workflow_dispatch:
 jobs:
   build:
+    # Three identical jobs on three runners: GitHub runner speed varies by 25-45 %,
+    # so each step is reported as the median of the three jobs (see ./ci-report).
+    strategy:
+      fail-fast: false
+      matrix:
+        repeat: [1, 2, 3]
+    name: build (${{ matrix.repeat }})
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: graalvm/setup-graalvm@v1
         with:
-          java-version: '25'      # See 'Options' for more details
+          java-version: '25.0.4'  # Pinned so that runs stay comparable over time
           distribution: 'graalvm' # See 'Supported distributions' for available options
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Make JeKa use the installed GraalVM

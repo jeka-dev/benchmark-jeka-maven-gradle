@@ -1,0 +1,123 @@
+#!/bin/bash
+# Local warm benchmark (macOS / Linux).
+# Each command runs twice in a row; only the second duration is reported.
+# Usage: ./bench-local [output-dir]          (default: bench-results/<date>)
+# Output: results.tsv (all runs), summary.tsv (2nd runs), images.tsv (image size per tool), env.txt, logs/
+set -u
+cd "$(dirname "$0")" || exit 1
+
+# On Apple Silicon, a shell running under Rosetta builds an x86_64 native toolchain that does not match
+# the aarch64 GraalVM: re-launch natively.
+if [ "$(uname -s)" = "Darwin" ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = "1" ] && [ "$(uname -m)" != "arm64" ]; then
+  exec arch -arm64 /bin/bash "$0" "$@"
+fi
+
+OUT="${1:-bench-results/$(date +%Y-%m-%d_%H%M)}"
+mkdir -p "$OUT/logs"
+
+GRAAL="${GRAALVM_HOME:-$HOME/.jeka/cache/jdks/graalvm-25}"
+export JAVA_HOME="$GRAAL" GRAALVM_HOME="$GRAAL"
+export PATH="$GRAAL/bin:$PATH"
+[ -x "$GRAAL/bin/native-image" ] || { echo "GraalVM not found in $GRAAL (run ./jeka once, or set GRAALVM_HOME)"; exit 1; }
+
+RESULTS="$OUT/results.tsv"
+printf 'action\ttool\trun\tseconds\texit\n' > "$RESULTS"
+printf 'action\ttool\timage\tsize\n' > "$OUT/images.tsv"
+
+now() { perl -MTime::HiRes=time -e 'printf "%.3f", time'; }
+
+run() { # action tool command...
+  local action="$1" tool="$2"; shift 2
+  local i start end code secs log
+  for i in 1 2; do
+    log="$OUT/logs/${action}_${tool}_${i}.log"
+    start=$(now)
+    "$@" > "$log" 2>&1
+    code=$?
+    end=$(now)
+    secs=$(perl -e "printf '%.2f', $end - $start")
+    printf '%s\t%s\t%s\t%s\t%s\n' "$action" "$tool" "$i" "$secs" "$code" >> "$RESULTS"
+    echo "$(date +%T) $action $tool run$i ${secs}s exit=$code"
+  done
+}
+
+# Maven and Gradle use the same tag for the JVM and the native image: record the size right after each build.
+image_size() { # action tool image
+  printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$(docker image inspect -f '{{.Size}}' "$3" 2>/dev/null | awk '{printf "%.0f MB", $1/1000000}')" >> "$OUT/images.tsv"
+}
+
+{
+  echo "date: $(date)"
+  echo "os: $(uname -sr), arch: $(uname -m)"
+  if [ "$(uname -s)" = "Darwin" ]; then
+    echo "cpu: $(sysctl -n machdep.cpu.brand_string), mem: $(( $(sysctl -n hw.memsize) / 1073741824 )) GB, macOS $(sw_vers -productVersion)"
+  else
+    echo "cpu: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2), mem: $(free -g | awk '/Mem:/{print $2}') GB"
+  fi
+  echo "docker: $(docker info --format '{{.ServerVersion}} cpus={{.NCPU}} mem={{.MemTotal}}')"
+  "$JAVA_HOME/bin/java" -version 2>&1 | head -2
+  ./mvnw -v 2>/dev/null | head -1
+  ./gradlew -v -PdisableNative 2>/dev/null | grep '^Gradle'
+  grep -E '^jeka\.(version|dep\.engine)' jeka.properties
+} > "$OUT/env.txt" 2>&1
+cat "$OUT/env.txt"
+
+./gradlew --stop > /dev/null 2>&1
+# Warm-up: wrappers and dependencies are downloaded once, so that no measured run starts cold.
+./mvnw -q -B package -DskipTests > "$OUT/logs/warmup_maven.log" 2>&1
+./jeka project: build > "$OUT/logs/warmup_jeka.log" 2>&1
+./gradlew build -PdisableNative -x test > "$OUT/logs/warmup_gradle.log" 2>&1
+
+M=./mvnw; J=./jeka; G=./gradlew
+GN="./gradlew --no-daemon"
+
+run clean maven $M clean
+run clean jeka $J --clean
+run clean gradle $G clean
+run clean gradle-nodaemon $GN clean
+
+run compile maven $M clean compile
+run compile jeka $J --clean compile
+run compile gradle $G clean compileJava
+run compile gradle-nodaemon $GN clean compileJava
+
+run jar maven $M clean package
+run jar jeka $J project: build
+run jar gradle $G clean build -PdisableNative
+run jar gradle-nodaemon $GN clean build -PdisableNative
+
+# nativeCompile is incremental: without --rerun-tasks the second run is UP-TO-DATE and measures nothing.
+run native maven $M -Pnative native:compile
+run native jeka $J native: compile
+run native gradle $G nativeCompile --rerun-tasks
+run native gradle-nodaemon $GN nativeCompile --rerun-tasks
+# Native binary sizes (the Docker actions below clean the output dirs, so read them now).
+ls -l target/benchmark-maven jeka-output/benchmark-jeka-maven-gradle \
+  build/native/nativeCompile/benchmark-jeka-maven-gradle 2>/dev/null \
+  | awk '{printf "%s\t%.0f MB\n", $NF, $5/1000000}' > "$OUT/native-binaries.tsv"
+
+run docker-jvm maven $M clean spring-boot:build-image
+image_size docker-jvm maven benchmark-maven:0.0.1-SNAPSHOT
+run docker-jvm jeka $J --clean test docker: build
+image_size docker-jvm jeka benchmark-jeka-maven-gradle:latest
+run docker-jvm gradle $G clean bootBuildImage -PdisableNative
+image_size docker-jvm gradle benchmark-jeka-maven-gradle:0.0.1-SNAPSHOT
+run docker-jvm gradle-nodaemon $GN clean bootBuildImage -PdisableNative
+
+run docker-native maven $M clean -Pnative spring-boot:build-image
+image_size docker-native maven benchmark-maven:0.0.1-SNAPSHOT
+run docker-native jeka $J --clean test docker: buildNative
+image_size docker-native jeka native-benchmark-jeka-maven-gradle:latest
+run docker-native gradle $G clean bootBuildImage
+image_size docker-native gradle benchmark-jeka-maven-gradle:0.0.1-SNAPSHOT
+run docker-native gradle-nodaemon $GN clean bootBuildImage
+
+./gradlew --stop > /dev/null 2>&1
+
+# Summary: second run of each action, one column per tool.
+awk -F'\t' 'NR > 1 && $3 == 2 { v[$1 FS $2] = $4 ($5 == 0 ? "" : " (exit " $5 ")"); if (!($1 in seen)) { seen[$1]; order[++n] = $1 } }
+  END { print "action\tmaven\tjeka\tgradle\tgradle-nodaemon";
+        for (i = 1; i <= n; i++) { a = order[i]; print a "\t" v[a FS "maven"] "\t" v[a FS "jeka"] "\t" v[a FS "gradle"] "\t" v[a FS "gradle-nodaemon"] } }' \
+  "$RESULTS" > "$OUT/summary.tsv"
+column -t -s $'\t' "$OUT/summary.tsv"
+echo "Results in $OUT"
