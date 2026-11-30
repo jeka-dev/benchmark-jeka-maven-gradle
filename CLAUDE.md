@@ -44,7 +44,7 @@ export GRAALVM_HOME=~/.jeka/cache/jdks/graalvm-25
 export PATH=$PATH:$GRAALVM_HOME/bin
 ```
 
-Methodology (from README): each action is run twice per tool and only the second measure is kept; timed with `time` (macOS) or `Measure-Command { ... | Out-Default }` (PowerShell). `clean-caches` wipes Maven/JeKa/Gradle caches (its Gradle paths are version-specific: keep them in sync with the wrapper version) and Docker images/builder cache for the zero-cache measurements — it is destructive to the user's global `~/.m2`, `~/.jeka`, `~/.gradle` caches.
+Methodology (from README): each action is run twice per tool and only the second measure is kept (Gradle native warm runs use `nativeCompile --rerun-tasks`, otherwise the second run is UP-TO-DATE); timed with `time` (macOS) or `Measure-Command { ... | Out-Default }` (PowerShell). `clean-caches` wipes Maven/JeKa/Gradle caches (its Gradle paths are version-specific: keep them in sync with the wrapper version) and Docker base images (Paketo, lifecycle, eclipse-temurin), benchmark images and builder cache for the zero-cache measurements — it is destructive to the user's global `~/.m2`, `~/.jeka`, `~/.gradle` caches.
 
 The GitHub pipeline measurements come from `.github/workflows/global-caches.yml` and `zero-cache.yml` (manual, on GraalVM via `graalvm/setup-graalvm`; `zero-cache` runs `./clean-caches` before every Docker/native step). `build-check.yml` runs on every push/PR and only checks that the JAR and JVM Docker builds pass; it is not a measurement. The workflows repeat the benchmarked commands, so keep them in sync with the README command table and the Java version.
 ## App notes

@@ -105,8 +105,12 @@ Notes:
   On CI, the GitHub step duration is used.
 - **Environment**: commands are launched from a terminal with no other heavy process running,
   Docker Desktop started, and the same `JAVA_HOME` for every tool.
-- **Order**: for each action, tools run in the order Maven → JeKa → Gradle, so that no tool benefits from
-  Docker images pulled by another one in cold mode (images are wiped in between).
+- **Order**: for each action, tools run in the order Maven → JeKa → Gradle. No tool may benefit from a Docker image
+  pulled by another one: in cold mode `./clean-caches` removes every base image (Paketo builder/run, lifecycle,
+  eclipse-temurin) and the benchmark images in between; in `global-caches` all base images are pulled up front,
+  in the prefetch step.
+- **Gradle native executable**: `nativeCompile` is incremental, so a second warm run is `UP-TO-DATE` and measures
+  nothing. Warm local runs therefore use `./gradlew nativeCompile --rerun-tasks`.
 
 ## 🗓️ Run plan
 

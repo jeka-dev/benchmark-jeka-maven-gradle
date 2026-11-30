@@ -19,19 +19,25 @@ jobs:
           native-image --version
 
       - name: Restore cache
+        id: restore
         uses: actions/cache/restore@v4
         with:
           path: |
             ~/.m2
             ~/.jeka/cache
             ~/.gradle/caches
-          key: ${{ runner.os }}-global-caches
+          key: ${{ runner.os }}-global-caches-${{ hashFiles('pom.xml', 'build.gradle', 'jeka.properties', 'jeka.project.deps', '.mvn/wrapper/maven-wrapper.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
 
       - name: Prefetch dependencies
         run: |
           ./mvnw dependency:resolve
           ./jeka depTree --duration
           ./gradlew test clean
+          # Pull every Docker base image up front, so no tool pays a pull that a later tool then reuses
+          docker pull paketobuildpacks/ubuntu-resolute-builder:latest
+          docker pull paketobuildpacks/ubuntu-resolute-run-tiny:latest
+          docker pull eclipse-temurin:25-jre-alpine
+          docker pull paketobuildpacks/run-jammy-tiny:latest
 
       - name: Maven build jar
         run: ./mvnw clean package
@@ -62,10 +68,11 @@ jobs:
         run: ./gradlew nativeCompile
 
       - name: Save cache
+        if: steps.restore.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
             ~/.m2
             ~/.jeka/cache
             ~/.gradle/caches
-          key: ${{ runner.os }}-global-caches
+          key: ${{ steps.restore.outputs.cache-primary-key }}
