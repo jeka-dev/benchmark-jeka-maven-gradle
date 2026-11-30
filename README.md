@@ -129,8 +129,9 @@ Notes:
   plus `curl`, `unzip` and `git`), copies the committed sources (`git archive HEAD`) into it, and runs one session:
   `test` cold, `test` again unchanged, `test` after adding a private method to `CommentService`, one test class
   (`CommentServiceTest`), and `test` with the quiet flag (`-q` for all three tools). JeKa runs on the container JDK
-  (`JEKA_JDK_HOME`), like Maven and Gradle. Each command is timed once (the steps are the session itself, not
-  repetitions), and its output is counted in lines and bytes (about 4 bytes per LLM token). The host caches are
+  (`JEKA_JDK_HOME`), like Maven and Gradle. The whole session is repeated in 3 new containers per tool (tools in
+  rotating order, `-n` changes the count), and each step is reported as the median of the 3 sessions, with min and
+  max. Output is counted in lines and bytes (about 4 bytes per LLM token). The host caches are
   never touched. Each tool keeps its defaults, which differ in ways that matter for agents: Maven prints one line per
   downloaded file and forwards the tests' own logs to the console (Gradle and JeKa do not), and Gradle skips a test
   run whose inputs have not changed (`test UP-TO-DATE`).
@@ -244,7 +245,7 @@ faster for JVM images, partly because it pulls fewer Docker images.
 </details>
 
 ### Fresh sandbox (AI agents)
-**Host:** Apple M4 Pro, Docker Desktop VM. Duration in seconds, then output size in lines.
+**Host:** Apple M4 Pro, Docker Desktop VM. Median of 3 sessions: duration in seconds, then output size in lines.
 
 | Step                                         | Maven | JeKa | Gradle | Output lines<br>Maven / JeKa / Gradle |
 |----------------------------------------------|-------|------|--------|---------------------------------------|

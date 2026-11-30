@@ -8,11 +8,16 @@
 #   4. test-single   one test class only
 #   5. test-quiet    same as test-rerun with the tool's quiet flag
 # For each step: wall-clock seconds and output volume (lines, bytes) since agents read the whole output.
-# Usage: ./bench-agent [output-dir]          (default: bench-results/agent-<date>)
+# The whole session is repeated in new containers (3 times by default, tools in rotating order), and the
+# summary reports the median of each step, with min and max.
+# Usage: ./bench-agent [-n runs] [output-dir]          (default: 3 runs, bench-results/agent-<date>)
 # The host caches (~/.m2, ~/.gradle, ~/.jeka) are never touched.
 set -u
 cd "$(dirname "$0")" || exit 1
 
+RUNS=3
+if [ "${1:-}" = "-n" ]; then RUNS="$2"; shift 2; fi
+[[ "$RUNS" =~ ^[1-9][0-9]*$ ]] || { echo "Usage: $0 [-n runs] [output-dir]"; exit 1; }
 OUT="${1:-bench-results/agent-$(date +%Y-%m-%d_%H%M)}"
 mkdir -p "$OUT/logs"
 OUT=$(cd "$OUT" && pwd)
@@ -36,12 +41,12 @@ case "$TOOL" in
 esac
 
 step() { # name command
-  local log="/out/logs/${TOOL}_$1.log" start end code
+  local log="/out/logs/${TOOL}_run${RUN}_$1.log" start end code
   start=$(date +%s.%N)
   $2 > "$log" 2>&1 < /dev/null
   code=$?
   end=$(date +%s.%N)
-  printf '%s\t%s\t%.2f\t%s\t%s\t%s\n' "$TOOL" "$1" "$(perl -e "print $end - $start")" \
+  printf '%s\t%s\t%s\t%.2f\t%s\t%s\t%s\n' "$TOOL" "$RUN" "$1" "$(perl -e "print $end - $start")" \
     "$(wc -l < "$log")" "$(wc -c < "$log")" "$code" >> /out/results.tsv
 }
 
@@ -56,26 +61,45 @@ step test-single "$S"
 step test-quiet "$Q"
 EOF
 
-printf 'tool\tstep\tseconds\tlines\tbytes\texit\n' > "$OUT/results.tsv"
+printf 'tool\trun\tstep\tseconds\tlines\tbytes\texit\n' > "$OUT/results.tsv"
 {
   echo "date: $(date)"
   echo "commit: $(git rev-parse --short HEAD)$(git diff --quiet HEAD -- src pom.xml build.gradle jeka.properties jeka.project.deps || echo ' (uncommitted changes are NOT measured)')"
   echo "host: $(uname -s), docker $(docker info --format '{{.ServerVersion}} arch={{.Architecture}} cpus={{.NCPU}} mem={{.MemTotal}}')"
   echo "sandbox: $IMAGE ($(docker run --rm "$IMAGE" java -version 2>&1 | head -1))"
+  echo "runs: $RUNS"
   grep -E '^jeka\.(version|dep\.engine)' jeka.properties
 } > "$OUT/env.txt"
 cat "$OUT/env.txt"
 
-for tool in maven jeka gradle; do
-  echo "$(date +%T) $tool..."
-  git archive --format=tar HEAD | docker run --rm -i -e TOOL="$tool" -v "$OUT:/out" "$IMAGE" bash -c "$INNER"
+TOOLS=(maven jeka gradle)
+for run in $(seq 1 "$RUNS"); do
+  for k in 0 1 2; do   # rotate the starting tool, so that no tool always runs first (network, Docker VM warm-up)
+    tool=${TOOLS[$(( (run - 1 + k) % 3 ))]}
+    echo "$(date +%T) run $run/$RUNS $tool..."
+    git archive --format=tar HEAD | docker run --rm -i -e TOOL="$tool" -e RUN="$run" -v "$OUT:/out" "$IMAGE" bash -c "$INNER"
+  done
 done
 
-# Summary: one line per step, seconds and output lines per tool.
-awk -F'\t' 'NR > 1 { s[$2 FS $1] = $3 ($6 == 0 ? "" : "!"); l[$2 FS $1] = $4; if (!($2 in seen)) { seen[$2]; order[++n] = $2 } }
-  END { print "step\tmaven s\tjeka s\tgradle s\tmaven lines\tjeka lines\tgradle lines";
-        for (i = 1; i <= n; i++) { k = order[i];
-          print k "\t" s[k FS "maven"] "\t" s[k FS "jeka"] "\t" s[k FS "gradle"] "\t" l[k FS "maven"] "\t" l[k FS "jeka"] "\t" l[k FS "gradle"] } }' \
-  "$OUT/results.tsv" > "$OUT/summary.tsv"
+# Summary: per step, median seconds (min-max) and median output lines for each tool.
+python3 - "$OUT" <<'PY'
+import csv, statistics, sys
+out = sys.argv[1]
+rows = list(csv.DictReader(open(f"{out}/results.tsv"), delimiter="\t"))
+tools, steps = ["maven", "jeka", "gradle"], list(dict.fromkeys(r["step"] for r in rows))
+def cell(step, tool, field):
+    vals = [float(r[field]) for r in rows if r["step"] == step and r["tool"] == tool]
+    failed = any(r["exit"] != "0" for r in rows if r["step"] == step and r["tool"] == tool)
+    if not vals:
+        return "-"
+    if field == "lines":
+        return f"{statistics.median(vals):.0f}"
+    return f"{statistics.median(vals):.2f} ({min(vals):.1f}-{max(vals):.1f})" + ("!" if failed else "")
+with open(f"{out}/summary.tsv", "w") as f:
+    f.write("step\t" + "\t".join(f"{t} s" for t in tools) + "\t" + "\t".join(f"{t} lines" for t in tools) + "\n")
+    for st in steps:
+        f.write(st + "\t" + "\t".join(cell(st, t, "seconds") for t in tools) + "\t"
+                + "\t".join(cell(st, t, "lines") for t in tools) + "\n")
+PY
 column -t -s $'\t' "$OUT/summary.tsv"
-echo "(! = non-zero exit code, see logs/)  Results in $OUT"
+echo "Median (min-max) over $RUNS run(s); ! = a run exited non-zero, see logs/.  Results in $OUT"
