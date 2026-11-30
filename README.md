@@ -335,9 +335,9 @@ jeka.java.version=25
 jeka.java.distrib=graalvm
 jeka.dep.engine=native
 
-jeka.default.kbean=project
+jeka.kbean.default=project
 
-jeka.inject.classpath=dev.jeka:springboot-plugin
+jeka.classpath=dev.jeka:springboot-plugin
 @springboot=
 ```
 

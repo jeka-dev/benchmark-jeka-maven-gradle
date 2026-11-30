@@ -15,7 +15,7 @@ This repo benchmarks build speed of **Maven, JeKa and Gradle** on the same small
 | Gradle | `build.gradle`, `gradlew`, `gradle/wrapper/`              | `build/`, `.gradle/`          |
 
 - Dependencies are declared three times: `pom.xml`, `build.gradle`, and `jeka.project.deps` (JeKa's dependency file, with `[version]` for the Boot BOM and `[compile]`/`[runtime]`/`[test]` sections). Adding/upgrading a dependency means editing all three.
-- JeKa has no build class: it uses the `project` KBean (default) plus the `springboot` plugin injected via `jeka.properties` (`jeka.inject.classpath=dev.jeka:springboot-plugin`, `@springboot=`).
+- JeKa has no build class: it uses the `project` KBean (default) plus the `springboot` plugin injected via `jeka.properties` (`jeka.classpath=dev.jeka:springboot-plugin`, `@springboot=`).
 - Gradle applies the GraalVM native plugin unless `-PdisableNative` is passed; JVM-only Gradle runs in the benchmark therefore use that flag.
 - Maven uses the `native` profile from `spring-boot-starter-parent` (`-Pnative`).
 - Since JeKa 0.11.7x, `pack` no longer runs tests; use `project: build` (cleans `jeka-output/`, compiles, tests, packs) to match Maven `package` / Gradle `build`.
