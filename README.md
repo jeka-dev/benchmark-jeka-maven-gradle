@@ -4,10 +4,10 @@ How long do Maven, JeKa and Gradle take to build the same Spring Boot applicatio
 up to JVM and native Docker images?
 
 > [!IMPORTANT]
-> **Status: re-run planned with the next JeKa release.**
-> The project has been upgraded to Java 25, Spring Boot 4.2.0, Maven 3.10.2, JeKa 0.11.73 and Gradle 9.9.3.
-> The final campaign waits for the JeKa release that fixes [jeka-dev/jeka#347](https://github.com/jeka-dev/jeka/issues/347)
-> (Ivy is still downloaded at startup with the native dependency engine).
+> **Status: re-run in progress with JeKa 0.11.74.**
+> The project has been upgraded to Java 25, Spring Boot 4.2.0, Maven 3.10.2, JeKa 0.11.74 and Gradle 9.9.3.
+> JeKa 0.11.74 fixes [jeka-dev/jeka#347](https://github.com/jeka-dev/jeka/issues/347)
+> (Ivy was still downloaded at startup with the native dependency engine).
 > The result tables below are empty until the new campaign is run (see [Run plan](#-run-plan)).
 > The previous results (Java 21, Maven 3.9.9, JeKa 0.11.12, Gradle 8.12, Spring Boot 3.4.1) are kept
 > in the collapsed sections, for comparison only.
@@ -64,7 +64,7 @@ validation, in-memory repository, service, REST and GraphQL controllers.
 |-------------|-----------------|----------------|
 | Java        | 21 (GraalVM)    | 25 (GraalVM)   |
 | Maven       | 3.9.9           | 3.10.2         |
-| JeKa        | 0.11.12         | **0.11.73**, then the release fixing #347 |
+| JeKa        | 0.11.12         | 0.11.74        |
 | Gradle      | 8.12            | 9.9.3          |
 | Spring Boot | 3.4.1           | 4.2.0          |
 
@@ -149,7 +149,7 @@ Notes:
    (`jeka.dep.engine=native`, instead of the default Ivy engine). The commands above are unchanged.
 2. ✅ **Dry run** of the whole campaign (local and CI) with JeKa 0.11.73, to validate the scripts and workflows.
    It revealed the Ivy download fixed by [#347](https://github.com/jeka-dev/jeka/issues/347); its figures are not published.
-3. **Upgrade JeKa** to the release fixing #347 (`jeka.version` in `jeka.properties`).
+3. ✅ **Upgrade JeKa** to 0.11.74, the release fixing #347 (`jeka.version=0.11.74` in `jeka.properties`).
 4. **Smoke test** each tool: `./mvnw clean package`, `./jeka project: build`, `./gradlew clean build -PdisableNative`,
    then one native Docker build per tool. Run the app image once to check it starts.
 5. **Local, macOS** (Apple M4 Pro, 48 GB): `./bench-local` (Maven, JeKa, Gradle and Gradle `--no-daemon`, warm).
@@ -330,7 +330,7 @@ Dependencies are declared in `pom.xml`, `build.gradle` and `jeka.project.deps` r
 
 ### JeKa `jeka.properties`
 ```properties
-jeka.version=0.11.73
+jeka.version=0.11.74
 jeka.java.version=25
 jeka.java.distrib=graalvm
 jeka.dep.engine=native
