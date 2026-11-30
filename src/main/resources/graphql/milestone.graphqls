@@ -1,0 +1,17 @@
+type Milestone {
+    id: ID!
+    title: String!
+    description: String
+    targetDate: String!
+    progress: Int!
+    critical: Boolean!
+    status: String!
+    nextStatuses: [String!]!
+    createdAt: String!
+    updatedAt: String!
+}
+
+extend type Query {
+    milestone(id: ID!): Milestone
+    milestones(query: String, status: String, page: Int, size: Int): [Milestone!]!
+}

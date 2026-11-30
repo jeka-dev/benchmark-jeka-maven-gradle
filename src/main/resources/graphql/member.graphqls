@@ -1,0 +1,18 @@
+type Member {
+    id: ID!
+    firstName: String!
+    lastName: String!
+    email: String!
+    phone: String
+    seniority: Int!
+    admin: Boolean!
+    status: String!
+    nextStatuses: [String!]!
+    createdAt: String!
+    updatedAt: String!
+}
+
+extend type Query {
+    member(id: ID!): Member
+    members(query: String, status: String, page: Int, size: Int): [Member!]!
+}

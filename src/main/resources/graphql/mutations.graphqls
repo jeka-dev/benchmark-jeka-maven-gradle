@@ -1,0 +1,22 @@
+type Mutation {
+    changeTaskStatus(id: ID!, status: String!): Task!
+    deleteTask(id: ID!): Boolean!
+    changeProjectStatus(id: ID!, status: String!): Project!
+    deleteProject(id: ID!): Boolean!
+    changeTeamStatus(id: ID!, status: String!): Team!
+    deleteTeam(id: ID!): Boolean!
+    changeMemberStatus(id: ID!, status: String!): Member!
+    deleteMember(id: ID!): Boolean!
+    changeCommentStatus(id: ID!, status: String!): Comment!
+    deleteComment(id: ID!): Boolean!
+    changeTagStatus(id: ID!, status: String!): Tag!
+    deleteTag(id: ID!): Boolean!
+    changeMilestoneStatus(id: ID!, status: String!): Milestone!
+    deleteMilestone(id: ID!): Boolean!
+    changeAttachmentStatus(id: ID!, status: String!): Attachment!
+    deleteAttachment(id: ID!): Boolean!
+    changeNotificationStatus(id: ID!, status: String!): Notification!
+    deleteNotification(id: ID!): Boolean!
+    changeInvoiceStatus(id: ID!, status: String!): Invoice!
+    deleteInvoice(id: ID!): Boolean!
+}

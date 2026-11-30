@@ -1,0 +1,17 @@
+type Notification {
+    id: ID!
+    recipient: String!
+    subject: String!
+    body: String
+    retries: Int!
+    urgent: Boolean!
+    status: String!
+    nextStatuses: [String!]!
+    createdAt: String!
+    updatedAt: String!
+}
+
+extend type Query {
+    notification(id: ID!): Notification
+    notifications(query: String, status: String, page: Int, size: Int): [Notification!]!
+}

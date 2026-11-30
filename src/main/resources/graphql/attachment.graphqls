@@ -1,0 +1,17 @@
+type Attachment {
+    id: ID!
+    fileName: String!
+    contentType: String!
+    sizeBytes: Float!
+    checksum: String
+    publicLink: Boolean!
+    status: String!
+    nextStatuses: [String!]!
+    createdAt: String!
+    updatedAt: String!
+}
+
+extend type Query {
+    attachment(id: ID!): Attachment
+    attachments(query: String, status: String, page: Int, size: Int): [Attachment!]!
+}

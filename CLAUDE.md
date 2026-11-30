@@ -20,7 +20,7 @@ This repo benchmarks build speed of **Maven, JeKa and Gradle** on the same small
 - Maven uses the `native` profile from `spring-boot-starter-parent` (`-Pnative`).
 - Since JeKa 0.11.7x, `pack` no longer runs tests; use `project: build` (cleans `jeka-output/`, compiles, tests, packs) to match Maven `package` / Gradle `build`.
 - JeKa `--clean` only deletes `jeka-output/`; dependency resolution results are cached in `.jeka-work/` (`project-dep-resolution-cache`). For cold (zero-cache) measurements, JeKa commands must also pass `--clean-work` so classpath resolution is not reused; the regular (warm) measurements use the commands as listed below.
-- Versions in use: Java 25 (Gradle toolchain, pom `java.version`, `jeka.java.version`; JeKa builds on a GraalVM JDK via `jeka.java.distrib=graalvm`), GraalVM 25, Maven 3.10.2, JeKa 0.11.72, Gradle 9.9.3, Spring Boot 4.2.0 (Jackson 3, i.e. `tools.jackson.*` packages). The README result tables are empty pending a re-run with JeKa 0.11.73 (see its "Run plan" section); the previous results (Maven 3.9.9, JeKa 0.11.12, Gradle 8.12, Boot 3.4.1) sit in collapsed sections.
+- Versions in use: Java 25 (Gradle toolchain, pom `java.version`, `jeka.java.version`; JeKa builds on a GraalVM JDK via `jeka.java.distrib=graalvm`), GraalVM 25, Maven 3.10.2, JeKa 0.11.73 (with `jeka.dep.engine=native`), Gradle 9.9.3, Spring Boot 4.2.0 (Jackson 3, i.e. `tools.jackson.*` packages). The README result tables are empty pending a re-run with JeKa 0.11.73 (see its "Run plan" section); the previous results (Maven 3.9.9, JeKa 0.11.12, Gradle 8.12, Boot 3.4.1) sit in collapsed sections.
 
 ## Benchmarked commands
 
@@ -49,5 +49,9 @@ Methodology (from README): each action is run twice per tool and only the second
 The GitHub pipeline measurements come from `.github/workflows/global-caches.yml` and `zero-cache.yml` (manual, on GraalVM via `graalvm/setup-graalvm`; `zero-cache` runs `./clean-caches` before every Docker/native step). `build-check.yml` runs on every push/PR and only checks that the JAR and JVM Docker builds pass; it is not a measurement. The workflows repeat the benchmarked commands, so keep them in sync with the README command table and the Java version.
 ## App notes
 
-- Sources live in `src/main/java/com/baeldung/sample`; GraphQL schema in `src/main/resources/graphql/todo.graphqls`.
+- Sources live in `src/main/java/com/baeldung/sample`; GraphQL schemas in `src/main/resources/graphql/` (`todo.graphqls` defines `Query`, one `<domain>.graphqls` per domain extends it, `mutations.graphqls` defines `Mutation`).
+- The app is deliberately sized like an average microservice (README "Test application" table): 10 dummy domain packages (`task`, `project`, `team`, `member`, `comment`, `tag`, `milestone`, `attachment`, `notification`, `invoice`) sharing `common` (in-memory repository, paging/sorting, validation, error handling). They use no extra dependency, so the three build files stay identical. Keep the README size/coverage figures in sync if the code changes.
+- Web/GraphQL parameter names are explicit (`@PathVariable("id")`, `@Argument("id")`, ...) so nothing relies on the `-parameters` compiler flag, which the three tools may not configure the same way.
+- Coverage is not configured in any build; measure it ad hoc with `./mvnw org.jacoco:jacoco-maven-plugin:0.8.14:prepare-agent clean test org.jacoco:jacoco-maven-plugin:0.8.14:report` (report in `target/site/jacoco/`).
+- On Apple Silicon, native builds fail if the shell runs under Rosetta (x86_64 toolchain vs aarch64 GraalVM); run them from an arm64 shell (`arch -arm64 zsh`).
 - Jackson uses `SNAKE_CASE` naming (`application.yml`). Because native images need it, `JacksonRuntimeHints` and `GraphQlRuntimeHints` register reflection/resource hints via `@ImportRuntimeHints`; keep these in mind when adding classes or resources that must work in the native build.

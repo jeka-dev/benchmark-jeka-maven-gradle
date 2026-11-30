@@ -1,0 +1,15 @@
+type Tag {
+    id: ID!
+    label: String!
+    color: String!
+    usageCount: Float!
+    status: String!
+    nextStatuses: [String!]!
+    createdAt: String!
+    updatedAt: String!
+}
+
+extend type Query {
+    tag(id: ID!): Tag
+    tags(query: String, status: String, page: Int, size: Int): [Tag!]!
+}

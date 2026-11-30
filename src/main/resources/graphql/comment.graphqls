@@ -1,0 +1,16 @@
+type Comment {
+    id: ID!
+    author: String!
+    content: String!
+    likes: Int!
+    edited: Boolean!
+    status: String!
+    nextStatuses: [String!]!
+    createdAt: String!
+    updatedAt: String!
+}
+
+extend type Query {
+    comment(id: ID!): Comment
+    comments(query: String, status: String, page: Int, size: Int): [Comment!]!
+}

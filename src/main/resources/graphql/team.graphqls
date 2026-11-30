@@ -1,0 +1,16 @@
+type Team {
+    id: ID!
+    name: String!
+    description: String
+    maxMembers: Int!
+    remote: Boolean!
+    status: String!
+    nextStatuses: [String!]!
+    createdAt: String!
+    updatedAt: String!
+}
+
+extend type Query {
+    team(id: ID!): Team
+    teams(query: String, status: String, page: Int, size: Int): [Team!]!
+}

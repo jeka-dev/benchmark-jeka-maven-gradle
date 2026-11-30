@@ -29,11 +29,24 @@ This reflects the typical situation of small to medium microservices, where the 
 
 ## 🧪 Test application
 
-A small REST + GraphQL TODO/User API, derived from the
+A REST + GraphQL API, derived from the
 [Baeldung Spring Boot Native tutorial](https://www.baeldung.com/spring-native-intro), with more than
 50 JARs on the classpath.
-The codebase is kept small on purpose: Java compilation is fast
-(see [this article](https://mill-build.org/blog/1-java-compile.html)), so the differences come from the tools.
+
+The codebase is sized like an average microservice: 10 business domains (tasks, projects, teams, members,
+comments, tags, milestones, attachments, notifications, invoices), each with its model, status lifecycle,
+validation, in-memory repository, service, REST and GraphQL controllers.
+
+| Metric         | Value                           |
+|----------------|---------------------------------|
+| Main code      | 153 classes, ~5,800 lines       |
+| Test code      | 67 classes, ~6,600 lines        |
+| Tests          | 592 (unit + MockMvc + 1 Spring context test) |
+| Line coverage  | 98% (JaCoCo)                    |
+
+> [!NOTE]
+> The previous results were measured on the original, much smaller codebase (~190 lines, 2 tests),
+> so compile and test times are not directly comparable with the next run.
 
 ## 🛠️ Setup
 
@@ -97,10 +110,8 @@ Notes:
 
 ## 🗓️ Run plan
 
-To do when JeKa 0.11.73 is released:
-
-1. **Upgrade JeKa**: set `jeka.version=0.11.73` in `jeka.properties`, read the release notes,
-   and check that the commands above still apply (adapt `CLAUDE.md` and the workflows if not).
+1. ✅ **Upgrade JeKa**: `jeka.version=0.11.73` in `jeka.properties`, with the native dependency engine
+   (`jeka.dep.engine=native`, instead of the default Ivy engine). The commands above are unchanged.
 2. **Smoke test** each tool: `./mvnw clean package`, `./jeka project: build`, `./gradlew clean build -PdisableNative`,
    then one native Docker build per tool. Run the app image once to check it starts.
 3. **Local, macOS** (Apple M4 Pro, 48 GB): run every action, warm, for Maven, JeKa, Gradle and Gradle `--no-daemon`.
@@ -268,9 +279,10 @@ Dependencies are declared in `pom.xml`, `build.gradle` and `jeka.project.deps` r
 
 ### JeKa `jeka.properties`
 ```properties
-jeka.version=0.11.72
+jeka.version=0.11.73
 jeka.java.version=25
 jeka.java.distrib=graalvm
+jeka.dep.engine=native
 
 jeka.default.kbean=project
 

@@ -1,0 +1,18 @@
+type Project {
+    id: ID!
+    name: String!
+    description: String
+    budget: Float!
+    startDate: String!
+    endDate: String
+    confidential: Boolean!
+    status: String!
+    nextStatuses: [String!]!
+    createdAt: String!
+    updatedAt: String!
+}
+
+extend type Query {
+    project(id: ID!): Project
+    projects(query: String, status: String, page: Int, size: Int): [Project!]!
+}

@@ -1,0 +1,19 @@
+type Invoice {
+    id: ID!
+    number: String!
+    customerName: String!
+    amount: Float!
+    taxRate: Float
+    issueDate: String!
+    dueDate: String
+    paidOnline: Boolean!
+    status: String!
+    nextStatuses: [String!]!
+    createdAt: String!
+    updatedAt: String!
+}
+
+extend type Query {
+    invoice(id: ID!): Invoice
+    invoices(query: String, status: String, page: Int, size: Int): [Invoice!]!
+}
