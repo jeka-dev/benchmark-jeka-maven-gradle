@@ -11,6 +11,8 @@ jobs:
           java-version: '25'      # See 'Options' for more details
           distribution: 'graalvm' # See 'Supported distributions' for available options
           github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Make JeKa use the installed GraalVM
+        run: echo "JEKA_JDK_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
       - name: Show environment variables
         run: |
           echo "GRAALVM_HOME: $GRAALVM_HOME"
