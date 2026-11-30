@@ -15,16 +15,22 @@ up to JVM and native Docker images?
 ## 🎯 What is measured
 
 Six common build actions, run with each tool's default configuration (no build cache, no parallel tuning,
-no custom optimization), in three contexts:
+no custom optimization), in three contexts, plus an AI-agent scenario:
 
 | Context              | Where                                    | Caches                                                         |
 |----------------------|------------------------------------------|----------------------------------------------------------------|
 | **Local, warm**      | Developer workstations (macOS, Windows)  | Everything warm: dependencies, wrappers, daemon, Docker layers |
 | **CI, global caches**| GitHub Actions, `global-caches.yml`      | Global caches only (`~/.m2`, `~/.jeka/cache`, `~/.gradle/caches`), as a typical pipeline does |
 | **CI, zero cache**   | GitHub Actions, `zero-cache.yml`         | Nothing: caches and Docker images are wiped before each tool   |
+| **Fresh sandbox (AI agents)** | New container per tool, `./bench-agent` | Nothing at start, then whatever the session builds up (daemon, local caches) |
 
 `build-check.yml`, triggered on every push and PR, only checks that the JAR and JVM Docker builds pass
 with each tool; its timings are not part of the benchmark.
+
+The fresh sandbox scenario follows what an AI coding agent does: it starts in a new container with a JDK
+but no build cache, runs the tests, edits code and runs them again, many times per session, and reads every
+line the build prints. It is measured on the test loop only (no Docker, no native image, which agent sandboxes
+rarely support), and records the output volume of each command along with its duration.
 
 This reflects the typical situation of small to medium microservices, where the build tool's own overhead
 (startup, dependency resolution, image assembly) weighs as much as the compilation itself.
@@ -119,6 +125,15 @@ Notes:
   pulled by another one: in cold mode `./clean-caches` removes every base image (Paketo builder/run, lifecycle,
   eclipse-temurin) and the benchmark images in between; in `global-caches` all base images are pulled up front,
   in the prefetch step.
+- **Fresh sandbox (AI agents)**: `./bench-agent` starts one new container per tool (`eclipse-temurin:25-jdk`
+  plus `curl`, `unzip` and `git`), copies the committed sources (`git archive HEAD`) into it, and runs one session:
+  `test` cold, `test` again unchanged, `test` after adding a private method to `CommentService`, one test class
+  (`CommentServiceTest`), and `test` with the quiet flag (`-q` for all three tools). JeKa runs on the container JDK
+  (`JEKA_JDK_HOME`), like Maven and Gradle. Each command is timed once (the steps are the session itself, not
+  repetitions), and its output is counted in lines and bytes (about 4 bytes per LLM token). The host caches are
+  never touched. Each tool keeps its defaults, which differ in ways that matter for agents: Maven prints one line per
+  downloaded file and forwards the tests' own logs to the console (Gradle and JeKa do not), and Gradle skips a test
+  run whose inputs have not changed (`test UP-TO-DATE`).
 - **Gradle native executable**: `nativeCompile` is incremental, so a second warm run is `UP-TO-DATE` and measures
   nothing. Warm local runs therefore use `./gradlew nativeCompile --rerun-tasks`.
 - **Image sizes**: Maven and Gradle tag the JVM and the native image the same way, so each size is read right after
@@ -138,10 +153,11 @@ Notes:
    then one native Docker build per tool. Run the app image once to check it starts.
 5. **Local, macOS** (Apple M4 Pro, 48 GB): `./bench-local` (Maven, JeKa, Gradle and Gradle `--no-daemon`, warm).
 6. **Local, Windows** (Intel i7-1165G7, 16 GB): same actions, timed with `Measure-Command`.
-7. **CI**: trigger `zero-cache` once, and `global-caches` once to fill the cache and once more to measure
+7. **Fresh sandbox**: `./bench-agent` on the macOS workstation (Docker Desktop resources noted with the results).
+8. **CI**: trigger `zero-cache` once, and `global-caches` once to fill the cache and once more to measure
    (when the build files have not changed since the last run, the cache already exists and one trigger is enough).
    Read each run with `./ci-report <run-id>`.
-8. Fill in the tables below (with image sizes and their base image), then rewrite the observations
+9. Fill in the tables below (with image sizes and their base image), then rewrite the observations
    from the new figures only.
 
 ---
@@ -226,6 +242,17 @@ slower than on macOS, making a native Docker build cheaper than a local native e
 Takeaways at the time: native builds cost at least 3 minutes more than JVM builds; JeKa was clearly
 faster for JVM images, partly because it pulls fewer Docker images.
 </details>
+
+### Fresh sandbox (AI agents)
+**Host:** Apple M4 Pro, Docker Desktop VM. Duration in seconds, then output size in lines.
+
+| Step                                         | Maven | JeKa | Gradle | Output lines<br>Maven / JeKa / Gradle |
+|----------------------------------------------|-------|------|--------|---------------------------------------|
+| `test`, cold (first command of the session)  | –     | –    | –      | – / – / –                             |
+| `test` again, nothing changed                | –     | –    | –      | – / – / –                             |
+| `test` after editing one class               | –     | –    | –      | – / – / –                             |
+| One test class                               | –     | –    | –      | – / – / –                             |
+| `test`, quiet flag                           | –     | –    | –      | – / – / –                             |
 
 ### Image sizes
 

@@ -1,0 +1,81 @@
+#!/bin/bash
+# "Fresh sandbox" benchmark: what an AI coding agent experiences.
+# Each tool runs in its own new container (JDK 25, curl, unzip, git; no Maven/Gradle/JeKa cache, no daemon,
+# no Docker), on the committed sources (git HEAD). Inside it, the agent loop is replayed:
+#   1. test-cold     first `test` of the session (wrapper, dependencies, compile, all tests)
+#   2. test-rerun    same command again, nothing changed
+#   3. test-edit     `test` after a small change in one service class
+#   4. test-single   one test class only
+#   5. test-quiet    same as test-rerun with the tool's quiet flag
+# For each step: wall-clock seconds and output volume (lines, bytes) since agents read the whole output.
+# Usage: ./bench-agent [output-dir]          (default: bench-results/agent-<date>)
+# The host caches (~/.m2, ~/.gradle, ~/.jeka) are never touched.
+set -u
+cd "$(dirname "$0")" || exit 1
+
+OUT="${1:-bench-results/agent-$(date +%Y-%m-%d_%H%M)}"
+mkdir -p "$OUT/logs"
+OUT=$(cd "$OUT" && pwd)
+IMAGE=bench-agent-sandbox:25
+
+docker build -q -t "$IMAGE" - > /dev/null <<'EOF' || { echo "Cannot build $IMAGE"; exit 1; }
+FROM eclipse-temurin:25-jdk
+RUN apt-get update && apt-get install -y --no-install-recommends curl unzip git && rm -rf /var/lib/apt/lists/*
+EOF
+
+# Script run inside the container, as an agent would: one shell session, commands one after another.
+IFS= read -r -d '' INNER <<'EOF'
+set -u -f   # -f: no globbing, the test patterns below are passed as is
+mkdir -p /work && cd /work && tar -x
+export JEKA_JDK_HOME="$JAVA_HOME"   # like Maven and Gradle, JeKa uses the sandbox JDK instead of downloading one
+
+case "$TOOL" in
+  maven)  T="./mvnw test";                    S="./mvnw test -Dtest=CommentServiceTest";              Q="./mvnw -q test" ;;
+  jeka)   T="./jeka test";                    S="./jeka project: test.includePatterns=.*CommentServiceTest test"; Q="./jeka -q test" ;;
+  gradle) T="./gradlew test -PdisableNative"; S="./gradlew test -PdisableNative --tests *CommentServiceTest"; Q="./gradlew -q test -PdisableNative" ;;
+esac
+
+step() { # name command
+  local log="/out/logs/${TOOL}_$1.log" start end code
+  start=$(date +%s.%N)
+  $2 > "$log" 2>&1 < /dev/null
+  code=$?
+  end=$(date +%s.%N)
+  printf '%s\t%s\t%.2f\t%s\t%s\t%s\n' "$TOOL" "$1" "$(perl -e "print $end - $start")" \
+    "$(wc -l < "$log")" "$(wc -c < "$log")" "$code" >> /out/results.tsv
+}
+
+step test-cold "$T"
+step test-rerun "$T"
+# A small but real change: a new private method in one service class (bytecode changes, behaviour does not).
+sed -i 's/^    private Comment find(Long id) {/    private static int benchEdit() {\n        return 1;\n    }\n\n    private Comment find(Long id) {/' \
+  src/main/java/com/baeldung/sample/comment/CommentService.java
+grep -q benchEdit src/main/java/com/baeldung/sample/comment/CommentService.java || echo "edit not applied" >&2
+step test-edit "$T"
+step test-single "$S"
+step test-quiet "$Q"
+EOF
+
+printf 'tool\tstep\tseconds\tlines\tbytes\texit\n' > "$OUT/results.tsv"
+{
+  echo "date: $(date)"
+  echo "commit: $(git rev-parse --short HEAD)$(git diff --quiet HEAD -- src pom.xml build.gradle jeka.properties jeka.project.deps || echo ' (uncommitted changes are NOT measured)')"
+  echo "host: $(uname -s), docker $(docker info --format '{{.ServerVersion}} arch={{.Architecture}} cpus={{.NCPU}} mem={{.MemTotal}}')"
+  echo "sandbox: $IMAGE ($(docker run --rm "$IMAGE" java -version 2>&1 | head -1))"
+  grep -E '^jeka\.(version|dep\.engine)' jeka.properties
+} > "$OUT/env.txt"
+cat "$OUT/env.txt"
+
+for tool in maven jeka gradle; do
+  echo "$(date +%T) $tool..."
+  git archive --format=tar HEAD | docker run --rm -i -e TOOL="$tool" -v "$OUT:/out" "$IMAGE" bash -c "$INNER"
+done
+
+# Summary: one line per step, seconds and output lines per tool.
+awk -F'\t' 'NR > 1 { s[$2 FS $1] = $3 ($6 == 0 ? "" : "!"); l[$2 FS $1] = $4; if (!($2 in seen)) { seen[$2]; order[++n] = $2 } }
+  END { print "step\tmaven s\tjeka s\tgradle s\tmaven lines\tjeka lines\tgradle lines";
+        for (i = 1; i <= n; i++) { k = order[i];
+          print k "\t" s[k FS "maven"] "\t" s[k FS "jeka"] "\t" s[k FS "gradle"] "\t" l[k FS "maven"] "\t" l[k FS "jeka"] "\t" l[k FS "gradle"] } }' \
+  "$OUT/results.tsv" > "$OUT/summary.tsv"
+column -t -s $'\t' "$OUT/summary.tsv"
+echo "(! = non-zero exit code, see logs/)  Results in $OUT"
