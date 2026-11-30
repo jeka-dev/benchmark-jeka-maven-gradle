@@ -7,6 +7,8 @@ up to JVM and native Docker images?
 > **Status: new campaign run on 2026-11-30** with Java 25, Spring Boot 4.2.0, Maven 3.10.2, JeKa 0.11.74
 > and Gradle 9.9.3: macOS workstation, fresh sandbox and GitHub Actions. The Windows workstation is still to run
 > (see [Run plan](#-run-plan)).
+> The results are also published as a report: <https://jeka-dev.github.io/benchmark-jeka-maven-gradle/>
+> (source: `docs/index.html`).
 > The previous results (Java 21, Maven 3.9.9, JeKa 0.11.12, Gradle 8.12, Spring Boot 3.4.1) are kept
 > in the collapsed sections, for comparison only.
 

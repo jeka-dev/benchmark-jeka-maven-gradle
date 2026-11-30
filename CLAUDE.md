@@ -55,3 +55,4 @@ Methodology (from README): each action is run twice per tool and only the second
 - Coverage is not configured in any build; measure it ad hoc with `./mvnw org.jacoco:jacoco-maven-plugin:0.8.14:prepare-agent clean test org.jacoco:jacoco-maven-plugin:0.8.14:report` (report in `target/site/jacoco/`).
 - On Apple Silicon, native builds fail if the shell runs under Rosetta (x86_64 toolchain vs aarch64 GraalVM); run them from an arm64 shell (`arch -arm64 zsh`).
 - Jackson uses `SNAKE_CASE` naming (`application.yml`). Because native images need it, `JacksonRuntimeHints` and `GraphQlRuntimeHints` register reflection/resource hints via `@ImportRuntimeHints`; keep these in mind when adding classes or resources that must work in the native build.
+- `docs/index.html` is the published report (GitHub Pages, from `master` `/docs`): a standalone page holding the README result figures. Update it with the README tables after each campaign.

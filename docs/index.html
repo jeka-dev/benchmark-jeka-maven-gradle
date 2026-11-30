@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Build times of Maven, JeKa and Gradle on a Spring Boot 4.2 microservice: workstation, GitHub Actions and AI-agent sandbox.">
+<title>Spring Boot Build Benchmark 2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;600;700&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a technical report. Narrow reading column for prose, wider band for figures; small-multiple charts, one per build action. */
+:root {
+  --bg: #ffffff;
+  --surface: #f5f7f9;
+  --ink: #15191e;
+  --ink-2: #4a535e;
+  --ink-3: #6f7883;
+  --rule: #dde2e8;
+  --accent: #1f5fae;
+  --maven: #2a78d6;
+  --jeka: #eb6834;
+  --gradle: #1baf7a;
+  --gradle-nd: #eda100;
+  --code-bg: #eef1f5;
+  --font-display: "Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Source Sans 3", "Segoe UI", Roboto, sans-serif;
+  --font-data: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111418; --surface: #181c21; --ink: #e9edf1; --ink-2: #b4bcc6; --ink-3: #8a939e; --rule: #2b3139;
+    --accent: #6ea6ea; --maven: #3987e5; --jeka: #d95926; --gradle: #199e70; --gradle-nd: #c98500; --code-bg: #1d2228;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111418; --surface: #181c21; --ink: #e9edf1; --ink-2: #b4bcc6; --ink-3: #8a939e; --rule: #2b3139;
+  --accent: #6ea6ea; --maven: #3987e5; --jeka: #d95926; --gradle: #199e70; --gradle-nd: #c98500; --code-bg: #1d2228;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 17px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 64px;
+}
+.page { max-width: 1040px; margin: 0 auto; }
+.prose { max-width: 68ch; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; line-height: 1.2; margin: 0; }
+h1 { font-size: clamp(2rem, 4.2vw, 3rem); font-weight: 700; letter-spacing: -0.015em; }
+h2 { font-size: 1.6rem; font-weight: 600; }
+h3 { font-size: 1.05rem; font-weight: 600; }
+p { margin: 0; }
+a { color: var(--accent); text-underline-offset: 2px; }
+a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+code { font-family: var(--font-data); font-size: 0.86em; background: var(--code-bg); padding: 0.1em 0.35em; border-radius: 3px; }
+.num { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+.label { font-family: var(--font-display); font-size: 0.78rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
+
+/* Masthead */
+.masthead { border-bottom: 1px solid var(--rule); padding-block: 40px 32px; display: grid; gap: 20px; }
+.meta-row { display: flex; flex-wrap: wrap; gap: 8px 24px; color: var(--ink-3); font-size: 0.92rem; }
+.meta-row span strong { color: var(--ink-2); font-weight: 600; }
+.lede { font-size: 1.2rem; color: var(--ink-2); max-width: 62ch; }
+
+/* Sections */
+section { padding-block: 48px 8px; display: grid; gap: 20px; }
+section + section { border-top: 1px solid var(--rule); margin-top: 32px; }
+.section-head { display: grid; gap: 8px; }
+
+/* Findings */
+.findings { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.finding { background: var(--surface); border-radius: 6px; padding: 18px 18px 16px; display: grid; gap: 6px; align-content: start; }
+.finding .figure { font-family: var(--font-display); font-size: 1.9rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.finding .figure small { font-size: 0.95rem; font-weight: 500; color: var(--ink-3); }
+.finding p { font-size: 0.95rem; color: var(--ink-2); line-height: 1.45; }
+
+/* Tables */
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; font-size: 0.85rem; color: var(--ink-2); }
+td.r, th.r { text-align: right; }
+td.num, td .num { font-size: 0.88rem; }
+.best { font-weight: 600; }
+.best::after { content: " ●"; color: var(--ink-3); font-size: 0.7em; vertical-align: 0.15em; }
+
+/* Legend */
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 0.92rem; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+/* Charts: small multiples */
+.multiples { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px 40px; }
+.chart { display: grid; gap: 10px; min-width: 0; }
+.chart-title { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
+.chart-title .label { letter-spacing: 0.04em; }
+.bars { display: grid; gap: 2px; }
+.bar-row { display: grid; grid-template-columns: 112px 1fr; align-items: center; gap: 10px; min-height: 26px; }
+.bar-row .who { font-size: 0.88rem; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.track { position: relative; height: 18px; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bar { height: 14px; border-radius: 0 4px 4px 0; flex: none; min-width: 2px; cursor: default; }
+.val { font-family: var(--font-data); font-size: 0.8rem; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.val .range { color: var(--ink-3); }
+.bar-row:hover .bar { filter: brightness(1.08); }
+.bar-row:hover .who { color: var(--ink); }
+.note { font-size: 0.9rem; color: var(--ink-3); }
+
+.tip {
+  position: fixed; z-index: 20; pointer-events: none; background: var(--ink); color: var(--bg);
+  font-size: 0.82rem; line-height: 1.4; padding: 6px 9px; border-radius: 4px; max-width: 260px;
+  opacity: 0; transition: opacity 80ms;
+}
+.tip.on { opacity: 1; }
+
+details { border-top: 1px solid var(--rule); padding-top: 10px; }
+summary { cursor: pointer; color: var(--ink-2); font-size: 0.92rem; }
+details[open] summary { margin-bottom: 10px; }
+
+.two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px 40px; }
+.two-col > * { min-width: 0; }
+ul.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 8px; }
+pre { font-family: var(--font-data); font-size: 0.84rem; background: var(--code-bg); border-radius: 6px; padding: 14px 16px; overflow-x: auto; margin: 0; line-height: 1.55; }
+footer { border-top: 1px solid var(--rule); margin-top: 48px; padding-top: 20px; color: var(--ink-3); font-size: 0.9rem; display: grid; gap: 6px; }
+
+@media (max-width: 480px) {
+  body { font-size: 16px; }
+  .bar-row { grid-template-columns: 92px 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { .tip { transition: none; } }
+</style>
+</head>
+<body>
+
+<div class="page">
+
+<header class="masthead">
+  <div class="label">JeKa project · Benchmark report</div>
+  <h1>Spring Boot Build Benchmark: Maven, JeKa and Gradle</h1>
+  <p class="lede">Six everyday build actions on the same Spring Boot 4.2 microservice, measured on a developer workstation,
+    on GitHub Actions with and without caches, and in the fresh sandbox an AI coding agent starts from.</p>
+  <div class="meta-row">
+    <span><strong>Measured</strong> 30 November 2026</span>
+    <span><strong>Java</strong> 25 (GraalVM)</span>
+    <span><strong>Maven</strong> 3.10.2</span>
+    <span><strong>JeKa</strong> 0.11.74</span>
+    <span><strong>Gradle</strong> 9.9.3</span>
+    <span><strong>Sources</strong> <a href="https://github.com/jeka-dev/benchmark-jeka-maven-gradle" target="_blank" rel="noopener">jeka-dev/benchmark-jeka-maven-gradle</a></span>
+  </div>
+</header>
+
+<section aria-labelledby="h-findings">
+  <div class="section-head">
+    <h2 id="h-findings">Key findings</h2>
+  </div>
+  <div class="findings">
+    <div class="finding">
+      <div class="label">Cold start, AI sandbox</div>
+      <div class="figure num">9.9 s <small>JeKa</small></div>
+      <p>First test run in a new container: 14.2 s with Maven, 25.3 s with Gradle.</p>
+    </div>
+    <div class="finding">
+      <div class="label">JVM image, no cache (CI)</div>
+      <div class="figure num">21 s <small>JeKa</small></div>
+      <p>75 s with Maven and 78 s with Gradle, which run Paketo buildpacks. JeKa writes a Dockerfile.</p>
+    </div>
+    <div class="finding">
+      <div class="label">Edit-and-test loop</div>
+      <div class="figure num">3.6 s <small>Gradle</small></div>
+      <p>Tests after editing one class: 5.2 s with Maven, 5.5 s with JeKa. Gradle also skips an unchanged test run.</p>
+    </div>
+    <div class="finding">
+      <div class="label">Build output read by an agent</div>
+      <div class="figure num">15 <small>lines, JeKa</small></div>
+      <p>For the first test run: 31 lines with Gradle, 1,550 with Maven.</p>
+    </div>
+  </div>
+  <p class="prose">No tool wins everywhere. With its daemon running, Gradle is fastest on short local actions and in
+    repeated test runs. JeKa is fastest whenever nothing is warm yet (new CI runner, new sandbox) and on Docker images,
+    which are also the smallest. Native compilation takes about the same time with every tool, as GraalVM does the work.</p>
+</section>
+
+<section aria-labelledby="h-setup">
+  <div class="section-head">
+    <h2 id="h-setup">Test setup</h2>
+    <p class="prose">The application is a REST and GraphQL API sized like an average microservice: ten business domains,
+      each with its model, validation, in-memory repository, service and controllers. The three tools build the same
+      sources with their default configuration: no build cache, no parallel tuning, no custom optimization.</p>
+  </div>
+  <div class="two-col">
+    <div class="table-wrap">
+      <table>
+        <caption class="label" style="text-align:left;padding-bottom:6px">Application</caption>
+        <tbody>
+          <tr><th>Framework</th><td>Spring Boot 4.2.0 (Web MVC, GraphQL)</td></tr>
+          <tr><th>Main code</th><td><span class="num">153</span> classes, about <span class="num">5,800</span> lines</td></tr>
+          <tr><th>Test code</th><td><span class="num">67</span> classes, about <span class="num">6,600</span> lines, <span class="num">592</span> tests</td></tr>
+          <tr><th>Classpath</th><td>more than <span class="num">50</span> JARs</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <caption class="label" style="text-align:left;padding-bottom:6px">Environments</caption>
+        <tbody>
+          <tr><th>Workstation</th><td>Apple M4 Pro, 48 GB, macOS 26.6.2</td></tr>
+          <tr><th>CI</th><td>GitHub Actions, GraalVM 25.0.4, 3 runners per workflow</td></tr>
+          <tr><th>Sandbox</th><td><code>eclipse-temurin:25-jdk</code> container, Docker Desktop VM (14 CPUs, 8 GB)</td></tr>
+          <tr><th>Not yet run</th><td>Windows workstation (Intel i7-1165G7, 16 GB)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <details>
+    <summary>Commands measured for each action</summary>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Action</th><th>Maven <code>./mvnw</code></th><th>JeKa <code>./jeka</code></th><th>Gradle <code>./gradlew</code></th></tr></thead>
+        <tbody>
+          <tr><td>Clean</td><td><code>clean</code></td><td><code>--clean</code></td><td><code>clean</code></td></tr>
+          <tr><td>Compile</td><td><code>clean compile</code></td><td><code>--clean compile</code></td><td><code>clean compileJava</code></td></tr>
+          <tr><td>JAR incl. tests</td><td><code>clean package</code></td><td><code>project: build</code></td><td><code>clean build -PdisableNative</code></td></tr>
+          <tr><td>Native executable</td><td><code>-Pnative native:compile</code></td><td><code>native: compile</code></td><td><code>nativeCompile --rerun-tasks</code></td></tr>
+          <tr><td>JVM Docker image</td><td><code>clean spring-boot:build-image</code></td><td><code>--clean test docker: build</code></td><td><code>clean bootBuildImage -PdisableNative</code></td></tr>
+          <tr><td>Native Docker image</td><td><code>clean -Pnative spring-boot:build-image</code></td><td><code>--clean test docker: buildNative</code></td><td><code>clean bootBuildImage</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
+</section>
+
+<section aria-labelledby="h-local">
+  <div class="section-head">
+    <div class="label">Result 1</div>
+    <h2 id="h-local">Developer workstation, warm</h2>
+    <p class="prose">Everything is warm: dependencies, wrappers, the Gradle daemon and Docker layers. Each command runs
+      twice in a row and the second duration is kept. Each chart has its own scale.</p>
+  </div>
+  <div class="legend" data-legend="maven,jeka,gradle,gradleNd"></div>
+  <div class="multiples" id="chart-local"></div>
+  <p class="note">Apple M4 Pro, 48 GB. Wall-clock time of the second run, measured with <code>./bench-local</code>.</p>
+  <details>
+    <summary>Table view</summary>
+    <div class="table-wrap" id="table-local"></div>
+  </details>
+</section>
+
+<section aria-labelledby="h-ci">
+  <div class="section-head">
+    <div class="label">Result 2</div>
+    <h2 id="h-ci">GitHub Actions</h2>
+    <p class="prose">Two pipelines. <strong>Global caches</strong> keeps the dependency caches between runs, as a typical
+      pipeline does (<code>~/.m2</code>, <code>~/.jeka/cache</code>, <code>~/.gradle/caches</code>).
+      <strong>Zero cache</strong> wipes every cache and Docker image before each step. Runner speed varies by 25 to 45 %,
+      so each workflow runs 3 identical jobs and each bar is the median, with the min–max range beside it.</p>
+  </div>
+  <div class="legend" data-legend="maven,jeka,gradle"></div>
+  <h3>Global caches</h3>
+  <div class="multiples" id="chart-ci-global"></div>
+  <h3>Zero cache</h3>
+  <div class="multiples" id="chart-ci-zero"></div>
+  <p class="note">Runs <a href="https://github.com/jeka-dev/benchmark-jeka-maven-gradle/actions/runs/46527634058" target="_blank" rel="noopener">46527634058</a>
+    (global caches) and <a href="https://github.com/jeka-dev/benchmark-jeka-maven-gradle/actions/runs/46521050037" target="_blank" rel="noopener">46521050037</a>
+    (zero cache). Median of the GitHub step durations over 3 jobs.</p>
+  <details>
+    <summary>Table view</summary>
+    <div class="table-wrap" id="table-ci"></div>
+  </details>
+</section>
+
+<section aria-labelledby="h-agent">
+  <div class="section-head">
+    <div class="label">Result 3</div>
+    <h2 id="h-agent">Fresh sandbox, as an AI coding agent works</h2>
+    <p class="prose">An agent starts in a new container with a JDK and no build cache, runs the tests, edits code and runs
+      them again, and reads every line the build prints. Each tool gets a new container per session; the session is
+      repeated 3 times and each bar is the median. Output volume is shown beside the time, since an agent pays for
+      every line it reads.</p>
+  </div>
+  <div class="legend" data-legend="maven,jeka,gradle"></div>
+  <div class="multiples" id="chart-agent"></div>
+  <p class="note">Median of 3 sessions, min–max in grey, measured with <code>./bench-agent</code>.
+    The edit adds a private method to <code>CommentService</code>; the single test class is <code>CommentServiceTest</code>;
+    the quiet flag is <code>-q</code> for all three tools.</p>
+  <details>
+    <summary>Table view</summary>
+    <div class="table-wrap" id="table-agent"></div>
+  </details>
+</section>
+
+<section aria-labelledby="h-size">
+  <div class="section-head">
+    <div class="label">Result 4</div>
+    <h2 id="h-size">Image and executable sizes</h2>
+    <p class="prose">Maven and Gradle produce identical images, as both run the same Spring Boot buildpacks on
+      <code>paketobuildpacks/ubuntu-resolute-run-tiny</code>. JeKa builds the JVM image on
+      <code>eclipse-temurin:25-jre-alpine</code> and the native one on <code>paketobuildpacks/run-jammy-tiny</code>.</p>
+  </div>
+  <div class="legend" data-legend="maven,jeka,gradle"></div>
+  <div class="multiples" id="chart-size"></div>
+  <p class="note">linux/arm64 images, Docker Desktop with the containerd image store. Sizes depend on the image store,
+    so they compare the tools with each other, not with other measurements.</p>
+</section>
+
+<section aria-labelledby="h-method">
+  <div class="section-head">
+    <h2 id="h-method">Method and limits</h2>
+  </div>
+  <div class="two-col">
+    <ul class="plain">
+      <li>All tools build on the same GraalVM 25 JDK. Locally, JeKa provisions it and Maven and Gradle use the same installation.</li>
+      <li>JeKa uses its native dependency engine (<code>jeka.dep.engine=native</code>), which resolves dependencies as Maven does, without Ivy.</li>
+      <li>For warm Gradle native builds, <code>--rerun-tasks</code> is needed: otherwise the second run is up to date and measures nothing.</li>
+      <li>In CI, no tool benefits from an image pulled by another: base images are wiped (zero cache) or pulled up front (global caches).</li>
+    </ul>
+    <ul class="plain">
+      <li>Workstation, CI and sandbox use different hardware and JDK builds. Tools are compared within one context, never across contexts.</li>
+      <li>The Windows workstation results are not in this report yet.</li>
+      <li>Previous campaigns (Java 21, JeKa 0.11.12, Maven 3.9.9, Gradle 8.12) used a much smaller application and are not comparable.</li>
+      <li>The benchmark is maintained by the JeKa project. Its scripts, workflows and raw logs are public, so every figure can be reproduced.</li>
+    </ul>
+  </div>
+  <div class="prose" style="display:grid;gap:10px">
+    <h3>Reproduce</h3>
+<pre>git clone https://github.com/jeka-dev/benchmark-jeka-maven-gradle
+cd benchmark-jeka-maven-gradle
+./bench-local          # workstation, warm (macOS or Linux)
+./bench-agent          # fresh sandbox, 3 sessions per tool (needs Docker)
+./ci-report &lt;run-id&gt;   # medians of a global-caches or zero-cache run</pre>
+  </div>
+</section>
+
+<footer>
+  <p>Spring Boot Build Benchmark · campaign of 30 November 2026 · commit <span class="num">e9722cb</span> of
+    <a href="https://github.com/jeka-dev/benchmark-jeka-maven-gradle" target="_blank" rel="noopener">jeka-dev/benchmark-jeka-maven-gradle</a>.</p>
+  <p>JeKa: <a href="https://github.com/jeka-dev/jeka" target="_blank" rel="noopener">github.com/jeka-dev/jeka</a>. Maven and Gradle are trademarks of their respective owners.</p>
+</footer>
+
+</div>
+
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script>
+(function () {
+  const TOOLS = {
+    maven:    { name: "Maven",  color: "var(--maven)" },
+    jeka:     { name: "JeKa",   color: "var(--jeka)" },
+    gradle:   { name: "Gradle", color: "var(--gradle)" },
+    gradleNd: { name: "Gradle (no daemon)", color: "var(--gradle-nd)" }
+  };
+
+  // Workstation, warm: second run, seconds.
+  const local = [
+    ["Clean",               { maven: 0.77,  jeka: 0.62,  gradle: 0.38,  gradleNd: 5.98 }],
+    ["Compile",             { maven: 1.69,  jeka: 1.51,  gradle: 0.87,  gradleNd: 7.14 }],
+    ["JAR incl. tests",     { maven: 5.31,  jeka: 5.38,  gradle: 4.07,  gradleNd: 10.92 }],
+    ["Native executable",   { maven: 82.31, jeka: 76.71, gradle: 77.35, gradleNd: 82.98 }],
+    ["JVM Docker image",    { maven: 13.03, jeka: 6.07,  gradle: 8.57,  gradleNd: 62.51 }],
+    ["Native Docker image", { maven: 72.62, jeka: 66.83, gradle: 69.27, gradleNd: 88.78 }]
+  ];
+  // CI: median [min, max] seconds over 3 jobs.
+  const ciGlobal = [
+    ["JAR incl. tests",     { maven: [14, 11, 15],    jeka: [13, 11, 16],    gradle: [11, 9, 11] }],
+    ["JVM Docker image",    { maven: [31, 29, 35],    jeka: [16, 13, 17],    gradle: [16, 16, 21] }],
+    ["Native Docker image", { maven: [286, 214, 301], jeka: [269, 191, 285], gradle: [270, 191, 292] }],
+    ["Native executable",   { maven: [431, 320, 462], jeka: [411, 285, 440], gradle: [408, 275, 447] }]
+  ];
+  const ciZero = [
+    ["JAR incl. tests",     { maven: [26, 20, 28],    jeka: [21, 15, 21],    gradle: [48, 32, 50] }],
+    ["JVM Docker image",    { maven: [75, 70, 76],    jeka: [21, 15, 22],    gradle: [78, 73, 79] }],
+    ["Native Docker image", { maven: [360, 241, 390], jeka: [301, 188, 321], gradle: [369, 242, 424] }],
+    ["Native executable",   { maven: [487, 295, 568], jeka: [464, 294, 534], gradle: [488, 295, 538] }]
+  ];
+  // Fresh sandbox: median [min, max] seconds over 3 sessions, and output lines.
+  const agent = [
+    ["test, cold (first command)", { maven: [14.15, 13.8, 14.8], jeka: [9.93, 9.7, 10.6], gradle: [25.25, 22.8, 25.9] }, { maven: 1550, jeka: 15, gradle: 31 }],
+    ["test again, nothing changed", { maven: [3.60, 3.6, 4.3], jeka: [3.65, 3.1, 3.7], gradle: [0.69, 0.6, 0.8] }, { maven: 548, jeka: 11, gradle: 16 }],
+    ["test after editing one class", { maven: [5.20, 4.8, 5.8], jeka: [5.53, 4.9, 5.7], gradle: [3.58, 3.0, 4.3] }, { maven: 550, jeka: 11, gradle: 17 }],
+    ["one test class", { maven: [1.41, 1.3, 1.5], jeka: [1.04, 1.0, 1.1], gradle: [1.09, 0.9, 1.2] }, { maven: 41, jeka: 10, gradle: 16 }],
+    ["test, quiet flag", { maven: [3.61, 3.6, 4.0], jeka: [3.54, 3.0, 3.6], gradle: [3.23, 2.8, 3.4] }, { maven: 395, jeka: 0, gradle: 6 }]
+  ];
+  // Sizes, MB.
+  const sizes = [
+    ["JVM Docker image",    { maven: 676, jeka: 375, gradle: 676 }],
+    ["Native Docker image", { maven: 328, jeka: 192, gradle: 328 }],
+    ["Native executable",   { maven: 122, jeka: 115, gradle: 122 }]
+  ];
+
+  function dur(s, decimals) {
+    if (s >= 60) { const m = Math.floor(s / 60), r = Math.round(s - m * 60); return m + " min " + (r < 10 ? "0" : "") + r + " s"; }
+    return s.toFixed(decimals) + " s";
+  }
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  // One small-multiple chart: rows of { key, value, label, tip }.
+  function chart(title, rows, side) {
+    const box = el("div", "chart");
+    const head = el("div", "chart-title");
+    head.append(el("h3", null, title));
+    if (side) head.append(el("span", "note", side));
+    box.append(head);
+    const bars = el("div", "bars");
+    const max = Math.max(...rows.map(r => r.value)) || 1;
+    rows.forEach(r => {
+      const row = el("div", "bar-row");
+      row.append(el("div", "who", TOOLS[r.key].name));
+      const track = el("div", "track");
+      const bar = el("div", "bar");
+      bar.style.background = TOOLS[r.key].color;
+      bar.style.width = "calc((100% - 132px) * " + (r.value / max).toFixed(4) + ")";
+      const val = el("span", "val");
+      val.textContent = r.label;
+      if (r.range) { const rg = el("span", "range", " " + r.range); val.append(rg); }
+      track.append(bar, val);
+      row.append(track);
+      row.dataset.tip = r.tip;
+      bars.append(row);
+    });
+    box.append(bars);
+    return box;
+  }
+
+  function fill(id, charts) { const host = document.getElementById(id); charts.forEach(c => host.append(c)); }
+
+  fill("chart-local", local.map(([action, v]) => chart(action,
+    Object.keys(TOOLS).map(k => ({ key: k, value: v[k], label: dur(v[k], 2), tip: TOOLS[k].name + " · " + action + ": " + dur(v[k], 2) + " (second run)" })))));
+
+  const ciRows = (action, v) => ["maven", "jeka", "gradle"].map(k => ({
+    key: k, value: v[k][0], label: dur(v[k][0], 0), range: v[k][1] + "–" + v[k][2],
+    tip: TOOLS[k].name + " · " + action + ": median " + dur(v[k][0], 0) + ", min " + v[k][1] + " s, max " + v[k][2] + " s"
+  }));
+  fill("chart-ci-global", ciGlobal.map(([a, v]) => chart(a, ciRows(a, v))));
+  fill("chart-ci-zero", ciZero.map(([a, v]) => chart(a, ciRows(a, v))));
+
+  fill("chart-agent", agent.map(([step, v, lines]) => chart(step,
+    ["maven", "jeka", "gradle"].map(k => ({
+      key: k, value: v[k][0], label: dur(v[k][0], 1) + " · " + lines[k].toLocaleString("en-US") + " lines",
+      tip: TOOLS[k].name + " · " + step + ": median " + v[k][0].toFixed(2) + " s (" + v[k][1] + "–" + v[k][2] + " s), " + lines[k].toLocaleString("en-US") + " output lines"
+    })))));
+
+  fill("chart-size", sizes.map(([what, v]) => chart(what,
+    ["maven", "jeka", "gradle"].map(k => ({ key: k, value: v[k], label: v[k] + " MB", tip: TOOLS[k].name + " · " + what + ": " + v[k] + " MB" })))));
+
+  // Legends
+  document.querySelectorAll("[data-legend]").forEach(l => l.dataset.legend.split(",").forEach(k => {
+    const s = el("span"); const sw = el("i", "swatch"); sw.style.background = TOOLS[k].color; s.append(sw, document.createTextNode(TOOLS[k].name)); l.append(s);
+  }));
+
+  // Table views. A cell is { t: text, best: boolean }; the fastest value of each group is marked.
+  function cells(values, fmt) {
+    const min = Math.min(...values);
+    return values.map(v => ({ t: fmt(v), best: v === min }));
+  }
+  function table(id, head, rows) {
+    const t = el("table"); const thead = el("thead"); const tr = el("tr");
+    head.forEach((h, i) => tr.append(el("th", i ? "r" : null, h))); thead.append(tr); t.append(thead);
+    const tb = el("tbody");
+    rows.forEach(([label, ...cs]) => {
+      const row = el("tr"); row.append(el("td", null, label));
+      cs.forEach(c => row.append(el("td", "r num" + (c.best ? " best" : ""), c.t)));
+      tb.append(row);
+    });
+    t.append(tb);
+    const host = document.getElementById(id);
+    host.append(t);
+    host.append(el("p", "note", "● fastest of its group."));
+  }
+  const K3 = ["maven", "jeka", "gradle"];
+  table("table-local", ["Action", "Maven", "JeKa", "Gradle", "Gradle (no daemon)"],
+    local.map(([a, v]) => [a, ...cells(Object.keys(TOOLS).map(k => v[k]), s => dur(s, 2))]));
+  table("table-ci", ["Action", "Global · Maven", "Global · JeKa", "Global · Gradle", "Zero · Maven", "Zero · JeKa", "Zero · Gradle"],
+    ciGlobal.map(([a, g], i) => {
+      const z = ciZero[i][1];
+      return [a, ...cells(K3.map(k => g[k][0]), s => dur(s, 0)), ...cells(K3.map(k => z[k][0]), s => dur(s, 0))];
+    }));
+  table("table-agent", ["Step", "Maven", "JeKa", "Gradle", "Lines (Maven / JeKa / Gradle)"],
+    agent.map(([s, v, l]) => [s, ...cells(K3.map(k => v[k][0]), x => x.toFixed(2) + " s"),
+      { t: l.maven.toLocaleString("en-US") + " / " + l.jeka + " / " + l.gradle, best: false }]));
+
+  // Hover tooltip
+  const tip = document.getElementById("tip");
+  document.addEventListener("pointermove", e => {
+    const row = e.target.closest && e.target.closest(".bar-row");
+    if (!row) { tip.classList.remove("on"); return; }
+    tip.textContent = row.dataset.tip;
+    const x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+    const y = e.clientY + 18 + tip.offsetHeight > window.innerHeight ? e.clientY - tip.offsetHeight - 10 : e.clientY + 18;
+    tip.style.left = x + "px"; tip.style.top = y + "px"; tip.classList.add("on");
+  });
+  document.addEventListener("pointerleave", () => tip.classList.remove("on"));
+})();
+</script>
+
+</body>
+</html>
