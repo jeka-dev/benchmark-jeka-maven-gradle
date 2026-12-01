@@ -145,7 +145,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 48px; padding-top: 20px;
   <p class="lede">Six everyday build actions on the same Spring Boot 4.2 microservice, measured on a developer workstation,
     on GitHub Actions with and without caches, and in the fresh sandbox an AI coding agent starts from.</p>
   <div class="meta-row">
-    <span><strong>Measured</strong> 30 November 2026</span>
+    <span><strong>Measured</strong> 1 December 2026</span>
     <span><strong>Java</strong> 25 (GraalVM)</span>
     <span><strong>Maven</strong> 3.10.2</span>
     <span><strong>JeKa</strong> 0.11.74</span>
@@ -161,18 +161,18 @@ footer { border-top: 1px solid var(--rule); margin-top: 48px; padding-top: 20px;
   <div class="findings">
     <div class="finding">
       <div class="label">Cold start, AI sandbox</div>
-      <div class="figure num">9.9 s <small>JeKa</small></div>
-      <p>First test run in a new container: 14.2 s with Maven, 25.3 s with Gradle.</p>
+      <div class="figure num">8.9 s <small>JeKa</small></div>
+      <p>First test run in a new container: 12.6 s with Maven, 20.8 s with Gradle.</p>
     </div>
     <div class="finding">
       <div class="label">JVM image, no cache (CI)</div>
-      <div class="figure num">21 s <small>JeKa</small></div>
-      <p>75 s with Maven and 78 s with Gradle, which run Paketo buildpacks. JeKa writes a Dockerfile.</p>
+      <div class="figure num">20 s <small>JeKa</small></div>
+      <p>71 s with Maven and 76 s with Gradle, which run Paketo buildpacks. JeKa writes a Dockerfile.</p>
     </div>
     <div class="finding">
       <div class="label">Edit-and-test loop</div>
-      <div class="figure num">3.6 s <small>Gradle</small></div>
-      <p>Tests after editing one class: 5.2 s with Maven, 5.5 s with JeKa. Gradle also skips an unchanged test run.</p>
+      <div class="figure num">2.9 s <small>Gradle</small></div>
+      <p>Tests after editing one class: 4.6 s with Maven, 4.8 s with JeKa. Gradle also skips an unchanged test run.</p>
     </div>
     <div class="finding">
       <div class="label">Build output read by an agent</div>
@@ -182,7 +182,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 48px; padding-top: 20px;
   </div>
   <p class="prose">No tool wins everywhere. With its daemon running, Gradle is fastest on short local actions and in
     repeated test runs. JeKa is fastest whenever nothing is warm yet (new CI runner, new sandbox) and on Docker images,
-    which are also the smallest. Native compilation takes about the same time with every tool, as GraalVM does the work.</p>
+    which are also the smallest. With the Gradle daemon running, native compilation takes about the same time with every tool, as GraalVM does the work.</p>
 </section>
 
 <section aria-labelledby="h-setup">
@@ -264,8 +264,8 @@ footer { border-top: 1px solid var(--rule); margin-top: 48px; padding-top: 20px;
   <div class="multiples" id="chart-ci-global"></div>
   <h3>Zero cache</h3>
   <div class="multiples" id="chart-ci-zero"></div>
-  <p class="note">Runs <a href="https://github.com/jeka-dev/benchmark-jeka-maven-gradle/actions/runs/46527634058" target="_blank" rel="noopener">46527634058</a>
-    (global caches) and <a href="https://github.com/jeka-dev/benchmark-jeka-maven-gradle/actions/runs/46521050037" target="_blank" rel="noopener">46521050037</a>
+  <p class="note">Runs <a href="https://github.com/jeka-dev/benchmark-jeka-maven-gradle/actions/runs/46548514613" target="_blank" rel="noopener">46548514613</a>
+    (global caches) and <a href="https://github.com/jeka-dev/benchmark-jeka-maven-gradle/actions/runs/46543652537" target="_blank" rel="noopener">46543652537</a>
     (zero cache). Median of the GitHub step durations over 3 jobs.</p>
   <details>
     <summary>Table view</summary>
@@ -336,7 +336,7 @@ cd benchmark-jeka-maven-gradle
 </section>
 
 <footer>
-  <p>Spring Boot Build Benchmark · campaign of 30 November 2026 · commit <span class="num">e9722cb</span> of
+  <p>Spring Boot Build Benchmark · campaign of 1 December 2026 · commit <span class="num">c95ef7e</span> of
     <a href="https://github.com/jeka-dev/benchmark-jeka-maven-gradle" target="_blank" rel="noopener">jeka-dev/benchmark-jeka-maven-gradle</a>.</p>
   <p>JeKa: <a href="https://github.com/jeka-dev/jeka" target="_blank" rel="noopener">github.com/jeka-dev/jeka</a>. Maven and Gradle are trademarks of their respective owners.</p>
 </footer>
@@ -356,38 +356,38 @@ cd benchmark-jeka-maven-gradle
 
   // Workstation, warm: second run, seconds.
   const local = [
-    ["Clean",               { maven: 0.77,  jeka: 0.62,  gradle: 0.38,  gradleNd: 5.98 }],
-    ["Compile",             { maven: 1.69,  jeka: 1.51,  gradle: 0.87,  gradleNd: 7.14 }],
-    ["JAR incl. tests",     { maven: 5.31,  jeka: 5.38,  gradle: 4.07,  gradleNd: 10.92 }],
-    ["Native executable",   { maven: 82.31, jeka: 76.71, gradle: 77.35, gradleNd: 82.98 }],
-    ["JVM Docker image",    { maven: 13.03, jeka: 6.07,  gradle: 8.57,  gradleNd: 62.51 }],
-    ["Native Docker image", { maven: 72.62, jeka: 66.83, gradle: 69.27, gradleNd: 88.78 }]
+    ["Clean",               { maven: 0.76,  jeka: 0.62,  gradle: 0.38,  gradleNd: 5.82 }],
+    ["Compile",             { maven: 1.68,  jeka: 1.57,  gradle: 0.81,  gradleNd: 7.04 }],
+    ["JAR incl. tests",     { maven: 5.30,  jeka: 5.29,  gradle: 3.89,  gradleNd: 10.73 }],
+    ["Native executable",   { maven: 79.96, jeka: 75.28, gradle: 73.91, gradleNd: 138.16 }],
+    ["JVM Docker image",    { maven: 13.19, jeka: 6.12,  gradle: 8.66,  gradleNd: 15.09 }],
+    ["Native Docker image", { maven: 73.14, jeka: 62.32, gradle: 71.44, gradleNd: 81.31 }]
   ];
   // CI: median [min, max] seconds over 3 jobs.
   const ciGlobal = [
-    ["JAR incl. tests",     { maven: [14, 11, 15],    jeka: [13, 11, 16],    gradle: [11, 9, 11] }],
-    ["JVM Docker image",    { maven: [31, 29, 35],    jeka: [16, 13, 17],    gradle: [16, 16, 21] }],
-    ["Native Docker image", { maven: [286, 214, 301], jeka: [269, 191, 285], gradle: [270, 191, 292] }],
-    ["Native executable",   { maven: [431, 320, 462], jeka: [411, 285, 440], gradle: [408, 275, 447] }]
+    ["JAR incl. tests",     { maven: [11, 10, 14],    jeka: [10, 10, 15],    gradle: [7, 7, 11] }],
+    ["JVM Docker image",    { maven: [24, 23, 32],    jeka: [14, 14, 15],    gradle: [14, 13, 17] }],
+    ["Native Docker image", { maven: [212, 196, 283], jeka: [197, 189, 266], gradle: [198, 188, 274] }],
+    ["Native executable",   { maven: [331, 311, 432], jeka: [311, 296, 402], gradle: [318, 299, 412] }]
   ];
   const ciZero = [
-    ["JAR incl. tests",     { maven: [26, 20, 28],    jeka: [21, 15, 21],    gradle: [48, 32, 50] }],
-    ["JVM Docker image",    { maven: [75, 70, 76],    jeka: [21, 15, 22],    gradle: [78, 73, 79] }],
-    ["Native Docker image", { maven: [360, 241, 390], jeka: [301, 188, 321], gradle: [369, 242, 424] }],
-    ["Native executable",   { maven: [487, 295, 568], jeka: [464, 294, 534], gradle: [488, 295, 538] }]
+    ["JAR incl. tests",     { maven: [23, 22, 23],    jeka: [18, 17, 19],    gradle: [43, 40, 47] }],
+    ["JVM Docker image",    { maven: [71, 70, 92],    jeka: [20, 19, 21],    gradle: [76, 73, 93] }],
+    ["Native Docker image", { maven: [336, 314, 337], jeka: [270, 262, 278], gradle: [333, 332, 354] }],
+    ["Native executable",   { maven: [446, 430, 466], jeka: [409, 404, 436], gradle: [442, 441, 472] }]
   ];
   // Fresh sandbox: median [min, max] seconds over 3 sessions, and output lines.
   const agent = [
-    ["test, cold (first command)", { maven: [14.15, 13.8, 14.8], jeka: [9.93, 9.7, 10.6], gradle: [25.25, 22.8, 25.9] }, { maven: 1550, jeka: 15, gradle: 31 }],
-    ["test again, nothing changed", { maven: [3.60, 3.6, 4.3], jeka: [3.65, 3.1, 3.7], gradle: [0.69, 0.6, 0.8] }, { maven: 548, jeka: 11, gradle: 16 }],
-    ["test after editing one class", { maven: [5.20, 4.8, 5.8], jeka: [5.53, 4.9, 5.7], gradle: [3.58, 3.0, 4.3] }, { maven: 550, jeka: 11, gradle: 17 }],
-    ["one test class", { maven: [1.41, 1.3, 1.5], jeka: [1.04, 1.0, 1.1], gradle: [1.09, 0.9, 1.2] }, { maven: 41, jeka: 10, gradle: 16 }],
-    ["test, quiet flag", { maven: [3.61, 3.6, 4.0], jeka: [3.54, 3.0, 3.6], gradle: [3.23, 2.8, 3.4] }, { maven: 395, jeka: 0, gradle: 6 }]
+    ["test, cold (first command)", { maven: [12.62, 12.4, 13.5], jeka: [8.85, 8.7, 9.3], gradle: [20.81, 20.8, 21.1] }, { maven: 1550, jeka: 15, gradle: 31 }],
+    ["test again, nothing changed", { maven: [3.48, 3.5, 3.5], jeka: [3.00, 3.0, 3.0], gradle: [0.54, 0.5, 0.5] }, { maven: 548, jeka: 11, gradle: 16 }],
+    ["test after editing one class", { maven: [4.64, 4.6, 4.7], jeka: [4.79, 4.8, 4.9], gradle: [2.89, 2.9, 2.9] }, { maven: 550, jeka: 11, gradle: 17 }],
+    ["one test class", { maven: [1.29, 1.3, 1.3], jeka: [0.97, 0.9, 1.0], gradle: [0.90, 0.9, 0.9] }, { maven: 41, jeka: 10, gradle: 16 }],
+    ["test, quiet flag", { maven: [3.49, 3.5, 3.5], jeka: [3.01, 3.0, 3.1], gradle: [2.80, 2.8, 2.8] }, { maven: 395, jeka: 0, gradle: 6 }]
   ];
   // Sizes, MB.
   const sizes = [
     ["JVM Docker image",    { maven: 676, jeka: 375, gradle: 676 }],
-    ["Native Docker image", { maven: 328, jeka: 192, gradle: 328 }],
+    ["Native Docker image", { maven: 328, jeka: 192, gradle: 327 }],
     ["Native executable",   { maven: 122, jeka: 115, gradle: 122 }]
   ];
 
