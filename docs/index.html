@@ -164,6 +164,18 @@ footer { border-top: 1px solid var(--rule); margin-top: 56px; padding-top: 20px;
 }
 @media (prefers-reduced-motion: reduce) { .tip { transition: none; } html { scroll-behavior: auto; } }
 @media print { nav.toc { position: static; } }
+
+/* Syntax colors for the build files (highlight.js classes), dark theme */
+pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2); }
+.hljs-tag, .hljs-meta { color: #8b949e; }
+.hljs-name { color: #7ee787; }
+.hljs-attr { color: #79c0ff; }
+.hljs-string { color: #a5d6ff; }
+.hljs-keyword, .hljs-built_in { color: #ff7b72; }
+.hljs-number, .hljs-literal { color: #79c0ff; }
+.hljs-title, .hljs-title.function_, .hljs-section { color: #d2a8ff; }
+.hljs-comment { color: #8b949e; font-style: italic; }
+.hljs-variable, .hljs-params { color: var(--ink-2); }
 </style>
 </head>
 <body>
@@ -523,7 +535,7 @@ footer { border-top: 1px solid var(--rule); margin-top: 56px; padding-top: 20px;
   <div class="config">
     <div>
       <h4>Maven · <code>pom.xml</code></h4>
-<pre>&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+<pre><code class="language-xml">&lt;?xml version="1.0" encoding="UTF-8"?&gt;
 &lt;project xmlns="http://maven.apache.org/POM/4.0.0"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd"&gt;
@@ -581,13 +593,13 @@ footer { border-top: 1px solid var(--rule); margin-top: 56px; padding-top: 20px;
         &lt;java.version&gt;25&lt;/java.version&gt;
     &lt;/properties&gt;
 
-&lt;/project&gt;</pre>
+&lt;/project&gt;</code></pre>
     </div>
     <div>
       <div class="jeka-files">
         <div>
       <h4>JeKa · <code>jeka.properties</code></h4>
-<pre>jeka.version=0.11.74
+<pre><code class="language-properties">jeka.version=0.11.74
 jeka.java.version=25
 jeka.java.distrib=graalvm
 jeka.dep.engine=native
@@ -595,11 +607,11 @@ jeka.dep.engine=native
 jeka.kbean.default=project
 
 jeka.classpath=dev.jeka:springboot-plugin
-@springboot=</pre>
+@springboot=</code></pre>
         </div>
         <div>
       <h4>JeKa · <code>jeka.project.deps</code></h4>
-<pre>[version]
+<pre><code class="language-ini">[version]
 org.springframework.boot:spring-boot-dependencies::pom:4.2.0
 
 [compile]
@@ -608,13 +620,13 @@ org.springframework.boot:spring-boot-starter-graphql
 org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1
 
 [test]
-org.springframework.boot:spring-boot-starter-test</pre>
+org.springframework.boot:spring-boot-starter-test</code></pre>
         </div>
       </div>
     </div>
     <div>
       <h4>Gradle · <code>build.gradle</code></h4>
-<pre>buildscript {
+<pre><code class="language-groovy">buildscript {
     repositories {
         mavenCentral()
     }
@@ -657,7 +669,7 @@ dependencies {
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.junit.jupiter:junit-jupiter'
-}</pre>
+}</code></pre>
     </div>
   </div>
 </section>
@@ -1054,6 +1066,11 @@ jeka 3 test-quiet 2.96 0 0`.split("\n").map(l => { const [tool, run, step, s, li
   document.addEventListener("pointerleave", () => tip.classList.remove("on"));
 })();
 </script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/groovy.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/properties.min.js"></script>
+<script>if (window.hljs) document.querySelectorAll("#config pre code").forEach(e => hljs.highlightElement(e));</script>
 
 </body>
 </html>
