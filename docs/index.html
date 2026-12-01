@@ -175,6 +175,8 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
 .hljs-number, .hljs-literal { color: #79c0ff; }
 .hljs-title, .hljs-title.function_, .hljs-section { color: #d2a8ff; }
 .hljs-comment { color: #8b949e; font-style: italic; }
+.dep-version { color: #ffa657; font-weight: 500; }
+.dep-type { color: #8b949e; }
 .hljs-variable, .hljs-params { color: var(--ink-2); }
 </style>
 </head>
@@ -611,8 +613,8 @@ jeka.classpath=dev.jeka:springboot-plugin
         </div>
         <div>
       <h4>JeKa · <code>jeka.project.deps</code></h4>
-<pre><code class="language-ini">[version]
-org.springframework.boot:spring-boot-dependencies::pom:4.2.0
+<pre><code class="language-deps">[version]
+org.springframework.boot:spring-boot-dependencies:4.2.0@pom
 
 [compile]
 org.springframework.boot:spring-boot-starter-webmvc
@@ -1070,7 +1072,32 @@ jeka 3 test-quiet 2.96 0 0`.split("\n").map(l => { const [tool, run, step, s, li
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/groovy.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/properties.min.js"></script>
-<script>if (window.hljs) document.querySelectorAll("#config pre code").forEach(e => hljs.highlightElement(e));</script>
+<script>
+(function () {
+  // jeka.project.deps: sections, then the version (and '@type') of each coordinate.
+  document.querySelectorAll("#config code.language-deps").forEach(e => {
+    e.innerHTML = e.textContent.split("\n").map(l => {
+      if (/^\s*\[.*\]\s*$/.test(l)) return '<span class="hljs-section">' + l + "</span>";
+      const m = l.match(/^([^:\s]+:[^:\s@]+)(?::([^@\s]+))?(@\S+)?$/);
+      if (!m) return l;
+      return m[1] + (m[2] ? ':<span class="dep-version">' + m[2] + "</span>" : "") + (m[3] ? '<span class="dep-type">' + m[3] + "</span>" : "");
+    }).join("\n");
+  });
+  if (!window.hljs) return;
+  document.querySelectorAll("#config pre code:not(.language-deps)").forEach(e => hljs.highlightElement(e));
+  // Dependency and plugin versions: pom.xml <version> (not the project's own SNAPSHOT), Gradle coordinates and plugin versions.
+  const v = t => '<span class="dep-version">' + t + "</span>";
+  document.querySelectorAll("#config code.language-xml").forEach(e => {
+    e.innerHTML = e.innerHTML.replace(/(<span class="hljs-name">version<\/span>&gt;<\/span>)([^<]+)/g,
+      (all, tag, ver) => /SNAPSHOT/.test(ver) ? all : tag + v(ver));
+  });
+  document.querySelectorAll("#config code.language-groovy").forEach(e => {
+    e.innerHTML = e.innerHTML
+      .replace(/(<span class="hljs-string">'[^':<]+:[^':<]+:)([^'<]+)(')/g, (all, pre, ver, end) => pre + v(ver) + end)
+      .replace(/(version <span class="hljs-string">')([^'<]+)(')/g, (all, pre, ver, end) => pre + v(ver) + end);
+  });
+})();
+</script>
 
 </body>
 </html>

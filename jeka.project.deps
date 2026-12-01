@@ -1,5 +1,5 @@
 [version]
-org.springframework.boot:spring-boot-dependencies::pom:4.2.0
+org.springframework.boot:spring-boot-dependencies:4.2.0@pom
 
 [compile]
 org.springframework.boot:spring-boot-starter-webmvc
