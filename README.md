@@ -135,6 +135,11 @@ Notes:
   never touched. Each tool keeps its defaults, which differ in ways that matter for agents: Maven prints one line per
   downloaded file and forwards the tests' own logs to the console (Gradle and JeKa do not), and Gradle skips a test
   run whose inputs have not changed (`test UP-TO-DATE`).
+- **Report**: `./bench-report --ci <global-caches run> <zero-cache run>` gathers the latest `./bench-local` and
+  `./bench-agent` results, the CI runs and the build files into `docs/data.json`. The published report
+  (`docs/index.html`, <https://jeka-dev.github.io/benchmark-jeka-maven-gradle/>) only renders that file and the
+  hand-written text of `docs/report-notes.json`, so its layout stays the same from one campaign to the next.
+  A new campaign moves the current figures to its *Previous campaign* section.
 - **Gradle native executable**: `nativeCompile` is incremental, so a second warm run is `UP-TO-DATE` and measures
   nothing. Warm local runs therefore use `./gradlew nativeCompile --rerun-tasks`.
 - **Image sizes**: Maven and Gradle tag the JVM and the native image the same way, so each size is read right after
@@ -158,7 +163,9 @@ Notes:
 8. ✅ **CI**: trigger `zero-cache` once, and `global-caches` once to fill the cache and once more to measure
    (when the build files have not changed since the last run, the cache already exists and one trigger is enough).
    Read each run with `./ci-report <run-id>`.
-9. ✅ (except Windows) Fill in the tables below (with image sizes and their base image), then rewrite the observations
+9. **Report**: `./bench-report --ci <global-caches run> <zero-cache run>`, then review the summary and takeaways in
+   `docs/report-notes.json`; preview with `python3 -m http.server -d docs`.
+10. ✅ (except Windows) Fill in the tables below (with image sizes and their base image), then rewrite the observations
    from the new figures only.
 
 ---

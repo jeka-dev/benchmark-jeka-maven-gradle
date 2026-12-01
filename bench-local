@@ -59,6 +59,7 @@ image_size() { # action tool image
   ./mvnw -v 2>/dev/null | head -1
   ./gradlew -v -PdisableNative 2>/dev/null | grep '^Gradle'
   grep -E '^jeka\.(version|dep\.engine)' jeka.properties
+  echo "commit: $(git rev-parse --short HEAD)$(git diff --quiet HEAD -- src pom.xml build.gradle jeka.properties jeka.project.deps || echo ' (with uncommitted changes)')"
 } > "$OUT/env.txt" 2>&1
 cat "$OUT/env.txt"
 

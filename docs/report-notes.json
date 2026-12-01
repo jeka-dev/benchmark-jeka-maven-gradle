@@ -1,0 +1,41 @@
+{
+ "_comment": "Hand-written text of the report (HTML allowed). Figures come from data.json (./bench-report). Review the summary and takeaways after each campaign.",
+ "summary": [
+  "<strong>No tool wins everywhere.</strong> With its daemon running, Gradle is fastest on short local actions and in repeated test runs. JeKa is fastest whenever nothing is warm yet (a new CI runner, a new sandbox) and on Docker images, which are also the smallest. Native compilation takes about the same time with every tool, as GraalVM does the work, except for Gradle without its daemon.",
+  "For an AI agent, the build output differs far more than the time: over a whole session, Maven prints about 200 times more bytes than JeKa."
+ ],
+ "findings": [
+  "",
+  "Maven and Gradle run Paketo buildpacks; JeKa writes a Dockerfile.",
+  "Gradle also skips an unchanged test run.",
+  ""
+ ],
+ "local": [
+  "With its daemon, Gradle is fastest on short actions (clean, compile, JAR). JeKa and Maven are close behind.",
+  "JeKa is fastest on Docker images: twice as fast as Maven for the JVM image, as it generates a Dockerfile instead of running Paketo buildpacks.",
+  "With the daemon, native executables take about the same time with every tool (74 to 80 s): GraalVM does the work.",
+  "Without its daemon, Gradle is the slowest everywhere, and takes nearly twice as long for the native executable (138 s in both runs). The cause has not been analyzed."
+ ],
+ "localConditions": "with no other activity on the machine",
+ "ci": [
+  "With global caches, Gradle builds the JAR fastest (7 s against 10 to 11 s). JeKa and Gradle build the JVM image in 14 s, against 24 s for Maven. Native builds are within 8 % of each other.",
+  "With no cache at all, JeKa is fastest on every action. Its JVM image takes less than a third of the time of Maven and Gradle; its JAR build less than half the time of Gradle, which also downloads its own distribution and starts its daemon; its native image about 20 % less than the others.",
+  "Gradle gains the most from the caches and JeKa the least, as it has the least to download (see the table view)."
+ ],
+ "agent": [
+  "JeKa starts fastest in a new sandbox: 30 % faster than Maven, 2.3 times faster than Gradle, which downloads its distribution and starts its daemon first.",
+  "Gradle is then fastest in the edit-and-test loop, and skips an unchanged test run entirely (<code>test UP-TO-DATE</code>).",
+  "Over a whole session, JeKa takes the least time, as the cold start weighs more than the loop.",
+  "JeKa prints the least on every step. Maven prints one line per downloaded file and forwards the tests' own logs to the console, which Gradle and JeKa do not."
+ ],
+ "sessionVerdict": "thanks to the cold start; Gradle is fastest from the second step on",
+ "sizes": "Maven and Gradle produce the same images, as both run the same Spring Boot buildpacks. JeKa builds its images from its own Dockerfiles: 45 % smaller for the JVM image (Alpine JRE base) and 40 % smaller for the native one.",
+ "imageStore": "containerd",
+ "baseImages": {
+  "maven": {"docker-jvm": "paketobuildpacks/ubuntu-resolute-run-tiny", "docker-native": "paketobuildpacks/ubuntu-resolute-run-tiny"},
+  "jeka": {"docker-jvm": "eclipse-temurin:25-jre-alpine", "docker-native": "paketobuildpacks/run-jammy-tiny"},
+  "gradle": {"docker-jvm": "paketobuildpacks/ubuntu-resolute-run-tiny", "docker-native": "paketobuildpacks/ubuntu-resolute-run-tiny"}
+ },
+ "pending": "Windows workstation (Intel i7-1165G7, 16 GB)",
+ "campaign": "<strong>About this campaign.</strong> The local and sandbox measurements were run twice on 1 December 2026. The first run overlapped with other activity on the workstation; the figures here come from the second run, on a quiet machine. Two Gradle no-daemon values changed significantly between the two (JVM image 62 s → 15 s, native executable 83 s → 138 s); both runs of the second campaign agree with each other. A dry run with JeKa 0.11.73 had revealed an unwanted Ivy download, fixed in 0.11.74 (<a href=\"https://github.com/jeka-dev/jeka/issues/347\" target=\"_blank\" rel=\"noopener\">jeka#347</a>); its figures are not published."
+}

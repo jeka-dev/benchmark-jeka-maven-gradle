@@ -1,10 +1,13 @@
 #!/bin/bash
 # Prints the benchmark step durations of GitHub Actions runs, as the median over all their jobs
 # (each benchmark workflow runs 3 identical jobs), with min and max.
-# Usage: ./ci-report <run-id> [<run-id>...]       Requires the GitHub CLI (gh) and python3.
+# Usage: ./ci-report [--json] <run-id> [<run-id>...]       Requires the GitHub CLI (gh) and python3.
+# --json prints every step duration per workflow, as read by ./bench-report.
 set -euo pipefail
 cd "$(dirname "$0")"
-[ $# -gt 0 ] || { echo "Usage: $0 <run-id> [<run-id>...]"; exit 1; }
+FORMAT=text
+[ "${1:-}" = "--json" ] && { FORMAT=json; shift; }
+[ $# -gt 0 ] || { echo "Usage: $0 [--json] <run-id> [<run-id>...]"; exit 1; }
 REPO="${REPO:-$(gh repo view --json nameWithOwner -q .nameWithOwner)}"
 
 TMP=$(mktemp -d)
@@ -13,7 +16,7 @@ for id in "$@"; do
   gh run view "$id" -R "$REPO" --json databaseId,workflowName,conclusion,jobs > "$TMP/$id.json"
 done
 
-python3 - "$TMP" <<'EOF'
+python3 - "$TMP" "$FORMAT" <<'EOF'
 import json, pathlib, statistics, sys
 from datetime import datetime
 
@@ -25,6 +28,7 @@ for f in sorted(pathlib.Path(sys.argv[1]).glob("*.json")):
     run = json.loads(f.read_text())
     wf = by_workflow.setdefault(run["workflowName"], {"runs": [], "jobs": 0, "steps": {}})
     wf["runs"].append(f'{run["databaseId"]} ({run["conclusion"] or "in progress"})')
+    wf.setdefault("ids", []).append(run["databaseId"])
     for job in run["jobs"]:
         if job["conclusion"] != "success":
             continue
@@ -34,6 +38,11 @@ for f in sorted(pathlib.Path(sys.argv[1]).glob("*.json")):
                     and any(m in step["name"] for m in MEASURED)):
                 secs = (parse(step["completedAt"]) - parse(step["startedAt"])).total_seconds()
                 wf["steps"].setdefault(step["name"], []).append(secs)
+
+if sys.argv[2] == "json":
+    print(json.dumps({name: {"runs": wf["ids"], "jobs": wf["jobs"], "steps": wf["steps"]}
+                      for name, wf in by_workflow.items()}, indent=2))
+    sys.exit(0)
 
 for name, wf in by_workflow.items():
     print(f'\n{name}: runs {", ".join(wf["runs"])}, {wf["jobs"]} successful job(s)')
