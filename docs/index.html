@@ -147,6 +147,10 @@ details > div { display: grid; gap: 20px; }
 .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 24px 44px; }
 .two-col > * { min-width: 0; }
 .three-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px 28px; }
+.config { display: grid; gap: 28px; }
+.config > * { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.config .jeka-files { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px 28px; }
+.config .jeka-files > * { display: grid; gap: 8px; align-content: start; min-width: 0; }
 .three-col > * { min-width: 0; display: grid; gap: 8px; align-content: start; }
 ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; }
 pre { font-family: var(--font-data); font-size: 0.82rem; background: var(--code-bg); border: 1px solid var(--rule); border-radius: 6px; padding: 14px 16px; overflow-x: auto; margin: 0; line-height: 1.55; color: var(--ink-2); }
@@ -514,43 +518,74 @@ footer { border-top: 1px solid var(--rule); margin-top: 56px; padding-top: 20px;
   <div class="section-head">
     <div class="label">8</div>
     <h2 id="h-config">Build configuration</h2>
-    <p class="prose">The configuration each tool needs to perform all the actions above.</p>
+    <p class="prose">The complete build files each tool needs to perform all the actions above, dependencies included, as committed in the repository.</p>
   </div>
-  <div class="three-col">
+  <div class="config">
     <div>
       <h4>Maven · <code>pom.xml</code></h4>
-<pre>&lt;project&gt;
-  &lt;modelVersion&gt;4.0.0&lt;/modelVersion&gt;
-  &lt;parent&gt;
-    &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
-    &lt;artifactId&gt;spring-boot-starter-parent&lt;/artifactId&gt;
-    &lt;version&gt;4.2.0&lt;/version&gt;
-  &lt;/parent&gt;
-  &lt;groupId&gt;org.github.djeang&lt;/groupId&gt;
-  &lt;artifactId&gt;benchmark-maven&lt;/artifactId&gt;
-  &lt;version&gt;0.0.1-SNAPSHOT&lt;/version&gt;
-  &lt;build&gt;
-    &lt;plugins&gt;
-      &lt;plugin&gt;
-        &lt;groupId&gt;org.graalvm.buildtools&lt;/groupId&gt;
-        &lt;artifactId&gt;native-maven-plugin&lt;/artifactId&gt;
-        &lt;configuration&gt;
-          &lt;skipNativeTests&gt;true&lt;/skipNativeTests&gt;
-        &lt;/configuration&gt;
-      &lt;/plugin&gt;
-      &lt;plugin&gt;
+<pre>&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;project xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd"&gt;
+
+    &lt;modelVersion&gt;4.0.0&lt;/modelVersion&gt;
+
+    &lt;parent&gt;
         &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
-        &lt;artifactId&gt;spring-boot-maven-plugin&lt;/artifactId&gt;
-      &lt;/plugin&gt;
-    &lt;/plugins&gt;
-  &lt;/build&gt;
-  &lt;properties&gt;
-    &lt;java.version&gt;25&lt;/java.version&gt;
-  &lt;/properties&gt;
+        &lt;artifactId&gt;spring-boot-starter-parent&lt;/artifactId&gt;
+        &lt;version&gt;4.2.0&lt;/version&gt;
+    &lt;/parent&gt;
+
+    &lt;groupId&gt;org.github.djeang&lt;/groupId&gt;
+    &lt;artifactId&gt;benchmark-maven&lt;/artifactId&gt;
+    &lt;version&gt;0.0.1-SNAPSHOT&lt;/version&gt;
+
+    &lt;dependencies&gt;
+        &lt;dependency&gt;
+            &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+            &lt;artifactId&gt;spring-boot-starter-webmvc&lt;/artifactId&gt;
+        &lt;/dependency&gt;
+        &lt;dependency&gt;
+            &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+            &lt;artifactId&gt;spring-boot-starter-graphql&lt;/artifactId&gt;
+        &lt;/dependency&gt;
+        &lt;dependency&gt;
+            &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+            &lt;artifactId&gt;spring-boot-starter-test&lt;/artifactId&gt;
+            &lt;scope&gt;test&lt;/scope&gt;
+        &lt;/dependency&gt;
+        &lt;dependency&gt;
+            &lt;groupId&gt;org.springdoc&lt;/groupId&gt;
+            &lt;artifactId&gt;springdoc-openapi-starter-webmvc-ui&lt;/artifactId&gt;
+            &lt;version&gt;3.2.1&lt;/version&gt;
+        &lt;/dependency&gt;
+    &lt;/dependencies&gt;
+
+    &lt;build&gt;
+        &lt;plugins&gt;
+            &lt;plugin&gt;
+                &lt;groupId&gt;org.graalvm.buildtools&lt;/groupId&gt;
+                &lt;artifactId&gt;native-maven-plugin&lt;/artifactId&gt;
+                &lt;configuration&gt;
+                    &lt;skipNativeTests&gt;true&lt;/skipNativeTests&gt;
+                &lt;/configuration&gt;
+            &lt;/plugin&gt;
+            &lt;plugin&gt;
+                &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+                &lt;artifactId&gt;spring-boot-maven-plugin&lt;/artifactId&gt;
+            &lt;/plugin&gt;
+        &lt;/plugins&gt;
+    &lt;/build&gt;
+
+    &lt;properties&gt;
+        &lt;java.version&gt;25&lt;/java.version&gt;
+    &lt;/properties&gt;
+
 &lt;/project&gt;</pre>
-      <p class="note">Dependencies are declared in the same file (not shown).</p>
     </div>
     <div>
+      <div class="jeka-files">
+        <div>
       <h4>JeKa · <code>jeka.properties</code></h4>
 <pre>jeka.version=0.11.74
 jeka.java.version=25
@@ -561,6 +596,8 @@ jeka.kbean.default=project
 
 jeka.classpath=dev.jeka:springboot-plugin
 @springboot=</pre>
+        </div>
+        <div>
       <h4>JeKa · <code>jeka.project.deps</code></h4>
 <pre>[version]
 org.springframework.boot:spring-boot-dependencies::pom:4.2.0
@@ -572,31 +609,55 @@ org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1
 
 [test]
 org.springframework.boot:spring-boot-starter-test</pre>
+        </div>
+      </div>
     </div>
     <div>
       <h4>Gradle · <code>build.gradle</code></h4>
 <pre>buildscript {
-  repositories { mavenCentral() }
-  dependencies {
-    classpath 'org.graalvm.buildtools:native-gradle-plugin:1.1.18'
-  }
+    repositories {
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'org.graalvm.buildtools:native-gradle-plugin:1.1.18'
+    }
 }
+
 plugins {
-  id 'java'
-  id 'org.springframework.boot' version '4.2.0'
+    id 'java'
+    id 'org.springframework.boot' version '4.2.0'
 }
+
 apply plugin: 'io.spring.dependency-management'
 if (!project.hasProperty('disableNative')) {
-  apply plugin: 'org.graalvm.buildtools.native'
+    apply plugin: 'org.graalvm.buildtools.native'
 }
+
 group = 'org.github.djeang'
 version = '0.0.1-SNAPSHOT'
+
 java {
-  toolchain { languageVersion = JavaLanguageVersion.of(25) }
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
 }
-test { useJUnitPlatform() }
-repositories { mavenCentral() }</pre>
-      <p class="note">Dependencies are declared in the same file (not shown).</p>
+
+test {
+    useJUnitPlatform()
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    implementation 'org.springframework.boot:spring-boot-starter-graphql'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+}</pre>
     </div>
   </div>
 </section>
