@@ -1,7 +1,7 @@
 #!/bin/bash
 # Local warm benchmark (macOS / Linux).
 # Each command runs twice in a row; only the second duration is reported.
-# Usage: ./bench-local [output-dir]          (default: bench-results/<date>)
+# Usage: ./bench-local [output-dir]          (default: bench-results/local-<date>)
 # Output: results.tsv (all runs), summary.tsv (2nd runs), images.tsv (image size per tool), env.txt, logs/
 set -u
 cd "$(dirname "$0")" || exit 1
@@ -12,7 +12,7 @@ if [ "$(uname -s)" = "Darwin" ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null)
   exec arch -arm64 /bin/bash "$0" "$@"
 fi
 
-OUT="${1:-bench-results/$(date +%Y-%m-%d_%H%M)}"
+OUT="${1:-bench-results/local-$(date +%Y-%m-%d_%H%M)}"
 mkdir -p "$OUT/logs"
 
 GRAAL="${GRAALVM_HOME:-$HOME/.jeka/cache/jdks/graalvm-25}"
