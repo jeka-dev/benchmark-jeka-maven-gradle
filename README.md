@@ -145,6 +145,11 @@ Notes:
 - **Image sizes**: Maven and Gradle tag the JVM and the native image the same way, so each size is read right after
   its build (`images.tsv` in `./bench-local` results). Sizes depend on the Docker image store (classic vs containerd),
   which is noted with the results.
+- **Smoke tests**: a build that produces an app that does not start is not a valid measurement. After each measured
+  build, `./smoke-test` starts the output once (`jar`, `exec` for a native executable, `image` for a Docker image),
+  calls the REST API (`/api/v1/tasks`, whose JSON must be in snake_case) and the GraphQL API, then stops it. It runs
+  outside the timed commands: `./bench-local` records the outcomes in `smoke.tsv`, and the GitHub workflows run it as
+  separate `check` steps, which `./ci-report` does not count.
 - **Apple Silicon**: native builds must run from an arm64 shell (`./bench-local` re-launches itself with `arch -arm64`
   when started under Rosetta).
 

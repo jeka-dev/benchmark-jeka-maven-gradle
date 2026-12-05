@@ -50,31 +50,55 @@ jobs:
 
       - name: Maven build jar
         run: ./mvnw clean package
+      - name: Maven check jar
+        run: ./smoke-test jar target/benchmark-maven-0.0.1-SNAPSHOT.jar
       - name: Jeka build jar
         run: "./jeka project: build --duration"
+      - name: Jeka check jar
+        run: ./smoke-test jar jeka-output/benchmark-jeka-maven-gradle.jar
       - name: Gradle build jar
         run: ./gradlew clean build -PdisableNative
+      - name: Gradle check jar
+        run: ./smoke-test jar build/libs/benchmark-jeka-maven-gradle-0.0.1-SNAPSHOT.jar
 
       - name: Maven JVM Docker
         run: ./mvnw clean spring-boot:build-image
+      - name: Maven check JVM image
+        run: ./smoke-test image benchmark-maven:0.0.1-SNAPSHOT
       - name: Jeka JVM Docker
         run: "./jeka test docker: build --clean --duration"
+      - name: Jeka check JVM image
+        run: ./smoke-test image benchmark-jeka-maven-gradle:latest
       - name: Gradle JVM Docker
         run: ./gradlew clean bootBuildImage -PdisableNative
+      - name: Gradle check JVM image
+        run: ./smoke-test image benchmark-jeka-maven-gradle:0.0.1-SNAPSHOT
 
       - name: Maven native Docker
         run: ./mvnw clean -Pnative spring-boot:build-image
+      - name: Maven check native image
+        run: ./smoke-test image benchmark-maven:0.0.1-SNAPSHOT
       - name: Jeka native Docker
         run: "./jeka test docker: buildNative --clean --duration"
+      - name: Jeka check native image
+        run: ./smoke-test image native-benchmark-jeka-maven-gradle:latest
       - name: Gradle native Docker
         run: ./gradlew clean bootBuildImage
+      - name: Gradle check native image
+        run: ./smoke-test image benchmark-jeka-maven-gradle:0.0.1-SNAPSHOT
 
       - name: Maven native exec
         run: ./mvnw -Pnative native:compile
+      - name: Maven check native binary
+        run: ./smoke-test exec target/benchmark-maven
       - name: Jeka native exec
         run: "./jeka native: compile --duration"
+      - name: Jeka check native binary
+        run: ./smoke-test exec jeka-output/benchmark-jeka-maven-gradle
       - name: Gradle native exec
         run: ./gradlew nativeCompile
+      - name: Gradle check native binary
+        run: ./smoke-test exec build/native/nativeCompile/benchmark-jeka-maven-gradle
 
       - name: Save cache
         if: steps.restore.outputs.cache-hit != 'true'

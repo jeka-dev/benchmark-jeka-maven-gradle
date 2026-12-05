@@ -2,7 +2,9 @@
 # Local warm benchmark (macOS / Linux).
 # Each command runs twice in a row; only the second duration is reported.
 # Usage: ./bench-local [output-dir]          (default: bench-results/local-<date>)
-# Output: results.tsv (all runs), summary.tsv (2nd runs), images.tsv (image size per tool), env.txt, logs/
+# After each measured build, ./smoke-test starts the JAR, native executable or image once (not timed).
+# Output: results.tsv (all runs), summary.tsv (2nd runs), images.tsv (image size per tool),
+#         smoke.tsv (smoke test of each build output), env.txt, logs/
 set -u
 cd "$(dirname "$0")" || exit 1
 
@@ -23,6 +25,7 @@ export PATH="$GRAAL/bin:$PATH"
 RESULTS="$OUT/results.tsv"
 printf 'action\ttool\trun\tseconds\texit\n' > "$RESULTS"
 printf 'action\ttool\timage\tsize\n' > "$OUT/images.tsv"
+printf 'action\ttool\ttarget\tresult\n' > "$OUT/smoke.tsv"
 
 now() { perl -MTime::HiRes=time -e 'printf "%.3f", time'; }
 
@@ -44,6 +47,14 @@ run() { # action tool command...
 # Maven and Gradle use the same tag for the JVM and the native image: record the size right after each build.
 image_size() { # action tool image
   printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$(docker image inspect -f '{{.Size}}' "$3" 2>/dev/null | awk '{printf "%.0f MB", $1/1000000}')" >> "$OUT/images.tsv"
+}
+
+# Starts the build output once and calls its API (see ./smoke-test). Runs after the timed commands, never inside.
+smoke() { # action tool kind target
+  local result=OK
+  ./smoke-test "$3" "$4" > "$OUT/logs/smoke_${1}_${2}.log" 2>&1 || result=FAILED
+  printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$4" "$result" >> "$OUT/smoke.tsv"
+  echo "$(date +%T) $1 $2 smoke test $result"
 }
 
 {
@@ -86,12 +97,18 @@ run jar maven $M clean package
 run jar jeka $J project: build
 run jar gradle $G clean build -PdisableNative
 run jar gradle-nodaemon $GN clean build -PdisableNative
+smoke jar maven jar target/benchmark-maven-0.0.1-SNAPSHOT.jar
+smoke jar jeka jar jeka-output/benchmark-jeka-maven-gradle.jar
+smoke jar gradle jar build/libs/benchmark-jeka-maven-gradle-0.0.1-SNAPSHOT.jar
 
 # nativeCompile is incremental: without --rerun-tasks the second run is UP-TO-DATE and measures nothing.
 run native maven $M -Pnative native:compile
 run native jeka $J native: compile
 run native gradle $G nativeCompile --rerun-tasks
 run native gradle-nodaemon $GN nativeCompile --rerun-tasks
+smoke native maven exec target/benchmark-maven
+smoke native jeka exec jeka-output/benchmark-jeka-maven-gradle
+smoke native gradle exec build/native/nativeCompile/benchmark-jeka-maven-gradle
 # Native binary sizes (the Docker actions below clean the output dirs, so read them now).
 ls -l target/benchmark-maven jeka-output/benchmark-jeka-maven-gradle \
   build/native/nativeCompile/benchmark-jeka-maven-gradle 2>/dev/null \
@@ -99,18 +116,24 @@ ls -l target/benchmark-maven jeka-output/benchmark-jeka-maven-gradle \
 
 run docker-jvm maven $M clean spring-boot:build-image
 image_size docker-jvm maven benchmark-maven:0.0.1-SNAPSHOT
+smoke docker-jvm maven image benchmark-maven:0.0.1-SNAPSHOT
 run docker-jvm jeka $J --clean test docker: build
 image_size docker-jvm jeka benchmark-jeka-maven-gradle:latest
+smoke docker-jvm jeka image benchmark-jeka-maven-gradle:latest
 run docker-jvm gradle $G clean bootBuildImage -PdisableNative
 image_size docker-jvm gradle benchmark-jeka-maven-gradle:0.0.1-SNAPSHOT
+smoke docker-jvm gradle image benchmark-jeka-maven-gradle:0.0.1-SNAPSHOT
 run docker-jvm gradle-nodaemon $GN clean bootBuildImage -PdisableNative
 
 run docker-native maven $M clean -Pnative spring-boot:build-image
 image_size docker-native maven benchmark-maven:0.0.1-SNAPSHOT
+smoke docker-native maven image benchmark-maven:0.0.1-SNAPSHOT
 run docker-native jeka $J --clean test docker: buildNative
 image_size docker-native jeka native-benchmark-jeka-maven-gradle:latest
+smoke docker-native jeka image native-benchmark-jeka-maven-gradle:latest
 run docker-native gradle $G clean bootBuildImage
 image_size docker-native gradle benchmark-jeka-maven-gradle:0.0.1-SNAPSHOT
+smoke docker-native gradle image benchmark-jeka-maven-gradle:0.0.1-SNAPSHOT
 run docker-native gradle-nodaemon $GN clean bootBuildImage
 
 ./gradlew --stop > /dev/null 2>&1
@@ -121,4 +144,5 @@ awk -F'\t' 'NR > 1 && $3 == 2 { v[$1 FS $2] = $4 ($5 == 0 ? "" : " (exit " $5 ")
         for (i = 1; i <= n; i++) { a = order[i]; print a "\t" v[a FS "maven"] "\t" v[a FS "jeka"] "\t" v[a FS "gradle"] "\t" v[a FS "gradle-nodaemon"] } }' \
   "$RESULTS" > "$OUT/summary.tsv"
 column -t -s $'\t' "$OUT/summary.tsv"
+if grep -q FAILED "$OUT/smoke.tsv"; then echo "SMOKE TESTS FAILED:"; grep FAILED "$OUT/smoke.tsv"; else echo "Smoke tests: all OK"; fi
 echo "Results in $OUT"

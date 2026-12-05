@@ -49,7 +49,8 @@ existing results. Say in one line what you will run, then start.
   the workflows (`.github/workflows/*.yml`), `clean-caches` (its Gradle paths are version-specific), and the versions
   in `README.md` and `CLAUDE.md`.
 - Smoke test each tool: `./mvnw clean package`, `./jeka project: build`, `./gradlew clean build -PdisableNative`, then
-  one native Docker build per tool, and start each app image once (it must log `Started TodoApplication`). With
+  one native Docker build per tool, and check each output with `./smoke-test` (`jar <file>`, `exec <binary>`,
+  `image <name>`): it starts the app and calls its REST and GraphQL API. With
   `jeka.dep.engine=native`, check the JeKa logs show no Ivy download.
 - Commit locally.
 
@@ -68,7 +69,8 @@ existing results. Say in one line what you will run, then start.
 ## 4. Local warm run
 
 `caffeinate -i ./bench-local bench-results/local-<jeka version>-<yyyy-mm-dd_HHMM>` in the background (about 25 min).
-Check every `exit` is 0 in `results.tsv`, and that Gradle native warm runs used `--rerun-tasks` (otherwise the second
+Check every `exit` is 0 in `results.tsv`, every line of `smoke.tsv` is `OK` (a build whose app does not start is not
+a valid measurement: say so, don't publish its figure as is), and that Gradle native warm runs used `--rerun-tasks` (otherwise the second
 run measures nothing).
 
 ## 5. Fresh-sandbox run

@@ -82,6 +82,10 @@ def read_local(folder):
     failed = [r for r in runs if r["exit"] != 0]
     if failed:
         print(f"warning: {len(failed)} local command(s) failed, e.g. {failed[0]}", file=sys.stderr)
+    if (folder / "smoke.tsv").exists():
+        broken = [r for r in tsv(folder / "smoke.tsv") if r["result"] != "OK"]
+        if broken:
+            print(f"warning: {len(broken)} smoke test(s) failed, e.g. {broken[0]}", file=sys.stderr)
     images = {}
     if (folder / "images.tsv").exists():
         for r in tsv(folder / "images.tsv"):
