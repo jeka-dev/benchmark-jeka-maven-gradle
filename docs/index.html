@@ -408,6 +408,8 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
       <ul class="plain">
         <li>All tools build on the same GraalVM<span id="java-fair"></span> JDK. Locally, JeKa provisions it and Maven and Gradle use the same
           installation; in CI, <code>JEKA_JDK_HOME</code> makes JeKa use the runner's GraalVM.</li>
+        <li><strong>Smoke tests</strong>: after each build, the JAR, native executable or image is started once and its
+          REST and GraphQL API called, outside the timing. <span id="smoke-result"></span></li>
         <li>JeKa uses its native dependency engine (the default since 0.11.75), which resolves as Maven does, without Ivy.</li>
         <li>Warm Gradle native builds need <code>--rerun-tasks</code>, otherwise the second run is up to date and measures nothing.</li>
         <li>No tool benefits from an image pulled by another: base images are wiped (zero cache) or pulled up front (global caches).</li>
@@ -734,6 +736,29 @@ cd benchmark-jeka-maven-gradle
     table("table-agent", ["Step", "Maven", "JeKa", "Gradle", "Lines M / J / G", "Bytes M / J / G"],
       [...agent.map(([, label, val]) => [label, ...cells(K3.map(k => val[k].med), x => fix(x, 2) + " s"),
         { t: K3.map(k => fmtInt(val[k].lines)).join(" / ") }, { t: K3.map(k => bytes(val[k].bytes)).join(" / ") }]),
+    // Smoke tests: one sentence in the method section; failures are named.
+    {
+      const what = { jar: "JAR", native: "native executable", "docker-jvm": "JVM image", "docker-native": "native image" };
+      const parts = [], failures = [];
+      if (L.smoke) {
+        const all = Object.entries(L.smoke).flatMap(([k, m]) => Object.entries(m).map(([a, r]) => [k, a, r]));
+        parts.push("workstation " + all.filter(x => x[2] === "OK").length + " of " + all.length);
+        all.filter(x => x[2] !== "OK").forEach(([k, a]) => failures.push(TOOLS[k].name + " " + (what[a] || a) + " (workstation)"));
+      }
+      Object.entries(CI).forEach(([wf, c]) => {
+        if (!c.checks) return;
+        const all = Object.entries(c.checks).flatMap(([a, m]) => Object.entries(m).map(([k, pt]) => [k, a, pt]));
+        parts.push("CI " + wf.replace("-", " ") + " " + all.reduce((s, x) => s + x[2][0], 0) + " of " + all.reduce((s, x) => s + x[2][1], 0));
+        all.filter(x => x[2][0] < x[2][1]).forEach(([k, a, pt]) => failures.push(TOOLS[k].name + " " + (what[a] || a) + " (CI " + wf.replace("-", " ") + ", " + (pt[1] - pt[0]) + " of " + pt[1] + " jobs)"));
+      });
+      const box = $("smoke-result");
+      if (!parts.length) box.textContent = "Not run in this campaign.";
+      else {
+        box.textContent = "Passed: " + parts.join("; ") + ".";
+        if (failures.length) box.append(" ", el("strong", null, "Not starting: " + failures.join(", ") + ". The build time of these outputs is shown, but the output does not work."));
+      }
+    }
+
        ["whole session", ...cells(K3.map(k => session[k].med), x => fix(x, 2) + " s"),
         { t: K3.map(k => fmtInt(session[k].lines)).join(" / ") }, { t: K3.map(k => bytes(session[k].bytes)).join(" / ") }]],
       "Median of " + sessions.length + " sessions", "● fastest of its step.");

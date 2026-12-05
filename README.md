@@ -152,7 +152,8 @@ Notes:
   build, `./smoke-test` starts the output once (`jar`, `exec` for a native executable, `image` for a Docker image),
   calls the REST API (`/api/v1/tasks`, whose JSON must be in snake_case) and the GraphQL API, then stops it. It runs
   outside the timed commands: `./bench-local` records the outcomes in `smoke.tsv`, and the GitHub workflows run it as
-  separate `check` steps, which `./ci-report` does not count.
+  separate `check` steps, which `./ci-report` does not time. The outcomes are carried into the report (`docs/data.json`):
+  its method section says how many outputs started, and names any that did not.
 - **Apple Silicon**: native builds must run from an arm64 shell (`./bench-local` re-launches itself with `arch -arm64`
   when started under Rosetta).
 

@@ -2,7 +2,8 @@
 # Prints the benchmark step durations of GitHub Actions runs, as the median over all their jobs
 # (each benchmark workflow runs 3 identical jobs), with min and max.
 # Usage: ./ci-report [--json] <run-id> [<run-id>...]       Requires the GitHub CLI (gh) and python3.
-# --json prints every step duration per workflow, as read by ./bench-report.
+# Also counts the smoke test steps ("<Tool> check ...") that passed.
+# --json prints every step duration and check count per workflow, as read by ./bench-report.
 set -euo pipefail
 cd "$(dirname "$0")"
 FORMAT=text
@@ -26,10 +27,16 @@ MEASURED = ("build jar", "JVM Docker", "native Docker", "native exec")
 by_workflow = {}
 for f in sorted(pathlib.Path(sys.argv[1]).glob("*.json")):
     run = json.loads(f.read_text())
-    wf = by_workflow.setdefault(run["workflowName"], {"runs": [], "jobs": 0, "steps": {}})
+    wf = by_workflow.setdefault(run["workflowName"], {"runs": [], "jobs": 0, "steps": {}, "checks": {}})
     wf["runs"].append(f'{run["databaseId"]} ({run["conclusion"] or "in progress"})')
     wf.setdefault("ids", []).append(run["databaseId"])
     for job in run["jobs"]:
+        # Smoke tests ("<Tool> check ..." steps, see ./smoke-test): counted over all jobs, failed ones included.
+        for step in job["steps"]:
+            if " check " in step["name"] and step["conclusion"] in ("success", "failure"):
+                passed_total = wf["checks"].setdefault(step["name"], [0, 0])
+                passed_total[0] += step["conclusion"] == "success"
+                passed_total[1] += 1
         if job["conclusion"] != "success":
             continue
         wf["jobs"] += 1
@@ -40,7 +47,7 @@ for f in sorted(pathlib.Path(sys.argv[1]).glob("*.json")):
                 wf["steps"].setdefault(step["name"], []).append(secs)
 
 if sys.argv[2] == "json":
-    print(json.dumps({name: {"runs": wf["ids"], "jobs": wf["jobs"], "steps": wf["steps"]}
+    print(json.dumps({name: {"runs": wf["ids"], "jobs": wf["jobs"], "steps": wf["steps"], "checks": wf["checks"]}
                       for name, wf in by_workflow.items()}, indent=2))
     sys.exit(0)
 
@@ -49,4 +56,8 @@ for name, wf in by_workflow.items():
     print(f'{"step":28} {"median":>7} {"min":>6} {"max":>6}  n')
     for step, values in wf["steps"].items():
         print(f'{step:28} {statistics.median(values):7.0f} {min(values):6.0f} {max(values):6.0f}  {len(values)}')
+    if wf["checks"]:
+        failed = [f"{step} ({p}/{t})" for step, (p, t) in wf["checks"].items() if p < t]
+        print(f'smoke tests: {sum(p for p, _ in wf["checks"].values())}/{sum(t for _, t in wf["checks"].values())} passed'
+              + (", FAILED: " + ", ".join(failed) if failed else ""))
 EOF

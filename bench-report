@@ -31,6 +31,8 @@ TOOLS = {"maven": "maven", "jeka": "jeka", "gradle": "gradle", "gradle-nodaemon"
 BUILD_FILES = ["pom.xml", "jeka.properties", "jeka.project.deps", "build.gradle"]
 CI_STEPS = {"build jar": "jar", "JVM Docker": "docker-jvm", "native Docker": "docker-native", "native exec": "native"}
 CI_TOOLS = {"Maven": "maven", "Jeka": "jeka", "Gradle": "gradle"}
+CI_CHECKS = {"check jar": "jar", "check JVM image": "docker-jvm", "check native image": "docker-native",
+             "check native binary": "native"}
 
 
 def fail(msg):
@@ -82,10 +84,16 @@ def read_local(folder):
     failed = [r for r in runs if r["exit"] != 0]
     if failed:
         print(f"warning: {len(failed)} local command(s) failed, e.g. {failed[0]}", file=sys.stderr)
+    # smoke: {tool: {action: "OK" | "FAILED"}}, the outcome of ./smoke-test on each build output (None: not run).
+    smoke = None
     if (folder / "smoke.tsv").exists():
-        broken = [r for r in tsv(folder / "smoke.tsv") if r["result"] != "OK"]
+        smoke = {}
+        for r in tsv(folder / "smoke.tsv"):
+            smoke.setdefault(TOOLS.get(r["tool"], r["tool"]), {})[r["action"]] = r["result"]
+        broken = [f"{tool} {action}" for tool, actions in smoke.items() for action, result in actions.items() if result != "OK"]
         if broken:
-            print(f"warning: {len(broken)} smoke test(s) failed, e.g. {broken[0]}", file=sys.stderr)
+            print(f"warning: {len(broken)} smoke test(s) failed: {', '.join(broken)}. "
+                  "Their build figures time an output that does not work: say so in the notes.", file=sys.stderr)
     # images: the figure the report compares, i.e. the unpacked filesystem when bench-local measured it
     # (imageSizeKind "unpacked"), else what Docker reports ("docker"), which depends on the image store.
     reported, unpacked, compressed = {}, {}, {}
@@ -117,7 +125,7 @@ def read_local(folder):
         "gradle": (re.search(r"^Gradle (\S+)", "\n".join(lines), re.M) or [None, None])[1],
         "jeka": kv.get("jeka.version"), "depEngine": kv.get("jeka.dep.engine"),
         "runs": runs, "images": images, "imageSizeKind": size_kind, "imagesCompressed": compressed or None,
-        "imagesDocker": reported or None, "nativeBinaries": binaries,
+        "imagesDocker": reported or None, "nativeBinaries": binaries, "smoke": smoke,
     }
 
 
@@ -155,7 +163,17 @@ def read_ci(run_ids):
             action = next((a for p, a in CI_STEPS.items() if p in name), None)
             if tool and action:
                 steps.setdefault(action, {})[tool] = values
-        ci[workflow] = {"runs": wf["runs"], "jobs": wf["jobs"], "steps": steps}
+        # checks: {action: {tool: [passed, total]}}, the smoke test steps over all jobs.
+        checks = {}
+        for name, passed_total in wf.get("checks", {}).items():
+            tool = next((t for p, t in CI_TOOLS.items() if name.startswith(p + " ")), None)
+            action = next((a for p, a in CI_CHECKS.items() if name.endswith(p)), None)
+            if tool and action:
+                checks.setdefault(action, {})[tool] = passed_total
+                if passed_total[0] < passed_total[1]:
+                    print(f"warning: {workflow}: smoke test '{name}' failed in "
+                          f"{passed_total[1] - passed_total[0]} of {passed_total[1]} job(s)", file=sys.stderr)
+        ci[workflow] = {"runs": wf["runs"], "jobs": wf["jobs"], "steps": steps, "checks": checks or None}
     if set(ci) != {"global-caches", "zero-cache"}:
         print(f"warning: CI workflows read: {sorted(ci)}; the report expects global-caches and zero-cache",
               file=sys.stderr)
