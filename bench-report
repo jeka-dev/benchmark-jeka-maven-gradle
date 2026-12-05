@@ -86,10 +86,16 @@ def read_local(folder):
         broken = [r for r in tsv(folder / "smoke.tsv") if r["result"] != "OK"]
         if broken:
             print(f"warning: {len(broken)} smoke test(s) failed, e.g. {broken[0]}", file=sys.stderr)
-    images = {}
+    # images: the figure the report compares, i.e. the unpacked filesystem when bench-local measured it
+    # (imageSizeKind "unpacked"), else what Docker reports ("docker"), which depends on the image store.
+    reported, unpacked, compressed = {}, {}, {}
     if (folder / "images.tsv").exists():
         for r in tsv(folder / "images.tsv"):
-            images.setdefault(TOOLS.get(r["tool"], r["tool"]), {})[r["action"]] = mb(r["size"])
+            tool = TOOLS.get(r["tool"], r["tool"])
+            for column, target in (("size", reported), ("unpacked", unpacked), ("compressed", compressed)):
+                if mb(r.get(column)) is not None:
+                    target.setdefault(tool, {})[r["action"]] = mb(r[column])
+    images, size_kind = (unpacked, "unpacked") if unpacked else (reported, "docker")
     binaries = {}
     if (folder / "native-binaries.tsv").exists():
         owner = {"build/": "gradle", "jeka-output/": "jeka", "target/": "maven"}
@@ -110,7 +116,8 @@ def read_local(folder):
         "maven": (re.search(r"Apache Maven (\S+)", "\n".join(lines)) or [None, None])[1],
         "gradle": (re.search(r"^Gradle (\S+)", "\n".join(lines), re.M) or [None, None])[1],
         "jeka": kv.get("jeka.version"), "depEngine": kv.get("jeka.dep.engine"),
-        "runs": runs, "images": images, "nativeBinaries": binaries,
+        "runs": runs, "images": images, "imageSizeKind": size_kind, "imagesCompressed": compressed or None,
+        "imagesDocker": reported or None, "nativeBinaries": binaries,
     }
 
 
@@ -185,7 +192,7 @@ def summarize(data):
         "note": "Kept for reference. Compare with care: versions, application or environment may have changed.",
         "local": local, "localMachine": data["local"].get("machine"),
         "windows": data.get("windows"), "ci": ci,
-        "images": data["local"].get("images"),
+        "images": data["local"].get("images"), "imageSizeKind": data["local"].get("imageSizeKind", "docker"),
         "imageStore": notes.get("imageStore"), "baseImages": notes.get("baseImages"),
     }
 

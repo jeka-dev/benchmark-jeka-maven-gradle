@@ -684,7 +684,9 @@ cd benchmark-jeka-maven-gradle
     fill("chart-size", sizeRows.map(([, what, f]) => chart(what, K3.map(k => ({ key: k, value: f(k), label: Math.round(f(k)) + " MB", tip: TOOLS[k].name + " · " + what + ": " + Math.round(f(k)) + " MB" })), 90)));
     const base = notes.baseImages || {};
     const sz = el("table");
-    sz.innerHTML = '<thead><tr><th>Image</th><th class="r">Size</th><th>Base image</th></tr></thead>';
+    const unpackedSizes = L.imageSizeKind === "unpacked", zip = L.imagesCompressed || {}, dock = L.imagesDocker || {};
+    sz.innerHTML = '<thead><tr><th>Image</th><th class="r">' + (unpackedSizes ? "Unpacked" : "Size") + "</th>" +
+      (unpackedSizes ? '<th class="r">Compressed</th><th class="r">Docker reports</th>' : "") + "<th>Base image</th></tr></thead>";
     const szb = el("tbody");
     const minOf = a => Math.min(...K3.map(k => (img[k] || {})[a]).filter(x => x != null));
     K3.forEach(k => {
@@ -696,7 +698,9 @@ cd benchmark-jeka-maven-gradle
     sz.append(szb); $("table-size").append(sz);
     const arch = ((L.os || "").match(/arch: (\S+)/) || [])[1];
     $("note-size").textContent = (arch ? "linux/" + arch + " images, measured on the workstation" : "Measured on the workstation") + (notes.imageStore ? ", Docker Desktop with the " + notes.imageStore + " image store" : "") +
-      ". Sizes depend on the image store, so they compare the tools with each other, not with other measurements. ● smallest.";
+      (unpackedSizes ? ". Unpacked: the files in the image (docker export), the figure compared here. Compressed: these files gzipped, an estimate of what a registry stores and a pull transfers. " +
+        "Docker reports: the size Docker shows, which with the containerd image store adds the stored layers to the unpacked files, and counts buildpack layers uncompressed. ● smallest."
+        : ". Sizes depend on the image store, so they compare the tools with each other, not with other measurements. ● smallest.");
 
     // Legends
     document.querySelectorAll("[data-legend]").forEach(l => l.dataset.legend.split(",").forEach(k => {
@@ -722,6 +726,7 @@ cd benchmark-jeka-maven-gradle
       ciActions.map(a => { const g = ciGlobal[a], z = ciZero[a];
         const gc = cells(K3.map(k => g[k][0]), s => Math.round(s) + " s"), zc = cells(K3.map(k => z[k][0]), s => Math.round(s) + " s");
         K3.forEach((k, j) => { gc[j].t += " (" + Math.round(g[k][1]) + "–" + Math.round(g[k][2]) + ")"; zc[j].t += " (" + Math.round(z[k][1]) + "–" + Math.round(z[k][2]) + ")"; });
+        if (unpackedSizes) [zip, dock].forEach(m => tr.append(el("td", "r num", (m[k] || {})[a] != null ? Math.round(m[k][a]) + " MB" : "")));
         return [ACTIONS[a], ...gc, ...zc]; }), "Median (min–max), seconds", "● fastest of its pipeline.");
     table("table-ci", ["Action", "Maven", "JeKa", "Gradle"], ciActions.map(a => [ACTIONS[a], ...K3.map(k => {
       const z = ciZero[a][k][0], g = ciGlobal[a][k][0]; return { t: Math.round(z - g) + " s (" + Math.round(100 * (z - g) / z) + " %)" }; })]),
@@ -782,7 +787,7 @@ cd benchmark-jeka-maven-gradle
         table(box(), ["Image", "JVM", "Native", { t: "Base images", left: true }], K3.filter(k => P.images[k]).map(k => [TOOLS[k].name,
           { t: Math.round(P.images[k]["docker-jvm"]) + " MB" }, { t: Math.round(P.images[k]["docker-native"]) + " MB" },
           { t: b[k] ? [...new Set([b[k]["docker-jvm"], b[k]["docker-native"]])].join(", ") : "", plain: true }]),
-          "Image sizes" + (P.imageStore ? " (" + P.imageStore + " image store)" : ""));
+          "Image sizes" + (P.imageSizeKind === "unpacked" ? " (unpacked)" : P.imageStore ? " (as reported by Docker, " + P.imageStore + " image store)" : ""));
       }
       $("previous-details").hidden = false;
     }

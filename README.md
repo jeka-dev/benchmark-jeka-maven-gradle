@@ -143,8 +143,11 @@ Notes:
 - **Gradle native executable**: `nativeCompile` is incremental, so a second warm run is `UP-TO-DATE` and measures
   nothing. Warm local runs therefore use `./gradlew nativeCompile --rerun-tasks`.
 - **Image sizes**: Maven and Gradle tag the JVM and the native image the same way, so each size is read right after
-  its build (`images.tsv` in `./bench-local` results). Sizes depend on the Docker image store (classic vs containerd),
-  which is noted with the results.
+  its build (`images.tsv` in `./bench-local` results). Three sizes are recorded: *unpacked*, the files in the image
+  (`docker export`), which is the figure compared; *compressed*, these files gzipped, an estimate of what a registry
+  stores and a pull transfers; and the size *Docker reports*, kept for reference only. That last one depends on the
+  image store: with containerd it adds the stored layers to the unpacked files, and buildpacks store their layers
+  uncompressed while Dockerfile builds store them compressed, which inflates the gap between tools.
 - **Smoke tests**: a build that produces an app that does not start is not a valid measurement. After each measured
   build, `./smoke-test` starts the output once (`jar`, `exec` for a native executable, `image` for a Docker image),
   calls the REST API (`/api/v1/tasks`, whose JSON must be in snake_case) and the GraphQL API, then stops it. It runs
