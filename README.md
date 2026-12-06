@@ -14,7 +14,7 @@ up to JVM and native Docker images?
 
 ## 🎯 What is measured
 
-Six common build actions, run with each tool's default configuration (no build cache, no parallel tuning,
+Seven common build actions, run with each tool's default configuration (no build cache, no parallel tuning,
 no custom optimization), in three contexts, plus an AI-agent scenario:
 
 | Context              | Where                                    | Caches                                                         |
@@ -37,7 +37,7 @@ This reflects the typical situation of small to medium microservices, where the 
 
 ## 🧪 Test application
 
-A REST + GraphQL API, derived from the
+**TaskBoard** (`sample-apps/taskboard/`): a project and task tracker exposed as a REST + GraphQL API, derived from the
 [Baeldung Spring Boot Native tutorial](https://www.baeldung.com/spring-native-intro), with more than
 50 JARs on the classpath.
 
@@ -64,7 +64,7 @@ validation, in-memory repository, service, REST and GraphQL controllers.
 |-------------|-----------------|----------------|
 | Java        | 21 (GraalVM)    | 25 (GraalVM)   |
 | Maven       | 3.9.9           | 3.10.2         |
-| JeKa        | 0.11.12         | 0.11.75        |
+| JeKa        | 0.11.12         | 0.11.76        |
 | Gradle      | 8.12            | 9.9.3          |
 | Spring Boot | 3.4.1           | 4.2.0          |
 
@@ -85,10 +85,16 @@ export PATH=$PATH:$GRAALVM_HOME/bin
 - **JeKa**: `springboot-plugin`, with built-in native and Docker support (no Paketo buildpacks).
 - **Gradle**: `org.springframework.boot` and `native-gradle-plugin`. Native support is disabled with
   `-PdisableNative` for JVM-only actions.
+- **Jib** (Maven and Gradle only): Google's `jib-maven-plugin` and `com.google.cloud.tools.jib` Gradle plugin, with
+  their defaults (base image `eclipse-temurin:25-jre`). Jib builds the JVM image layer by layer from the compiled
+  classes, without buildpacks and without a Dockerfile: the usual faster alternative to Spring Boot's `build-image`.
+  JeKa has no Jib integration; its `docker: build`, which writes a Dockerfile, is its counterpart.
 
 ### Commands
 
-Run with the wrappers: `./mvnw`, `./jeka`, `./gradlew` (Windows: `mvnw.cmd`, `.\jeka.ps1`, `gradlew.bat`).
+Run from `sample-apps/taskboard/`, which holds the application with its three build files and their wrappers:
+`./mvnw`, `./jeka`, `./gradlew` (Windows: `mvnw.cmd`, `.\jeka.ps1`, `gradlew.bat`). The benchmark scripts
+(`bench-local`, `bench-agent`, `clean-caches`, `smoke-test`, ...) stay at the repository root and run the builds there.
 
 | Action                                   | Maven                                    | JeKa                               | Gradle                                 |
 |------------------------------------------|------------------------------------------|------------------------------------|----------------------------------------|
@@ -97,6 +103,7 @@ Run with the wrappers: `./mvnw`, `./jeka`, `./gradlew` (Windows: `mvnw.cmd`, `.\
 | Build JAR from scratch (incl. tests)     | `clean package`                          | `project: build`                   | `clean build -PdisableNative`          |
 | Native executable from compiled classes  | `-Pnative native:compile`                | `native: compile`                  | `nativeCompile` (`--rerun-tasks` when warm) |
 | JVM Docker image from scratch            | `clean spring-boot:build-image`          | `--clean test docker: build`       | `clean bootBuildImage -PdisableNative` |
+| JVM Docker image with Jib                | `clean test jib:dockerBuild`             | – (no Jib integration)             | `clean test jibDockerBuild -PdisableNative` |
 | Native Docker image from scratch         | `clean -Pnative spring-boot:build-image` | `--clean test docker: buildNative` | `clean bootBuildImage`                 |
 
 Notes:
@@ -104,6 +111,9 @@ Notes:
 - JeKa `--clean` only deletes `jeka-output/`; dependency resolution is cached in `.jeka-work/`.
   For cold local runs, add `--clean-work` (e.g. `./jeka --clean --clean-work compile`).
 - The *Gradle (no daemon)* column uses the same commands with `--no-daemon`.
+- The Jib commands name `test` so that, like the other Docker actions, they run the tests (`jib:dockerBuild` and
+  `jibDockerBuild` alone only compile). Jib builds a linux/amd64 image unless told otherwise: on an arm64 machine,
+  `./bench-local` adds `-Djib.from.platforms=linux/arm64`, so that all images match the host, as buildpacks and JeKa do.
 
 ## 📐 Methodology
 
@@ -124,7 +134,8 @@ Notes:
 - **Order**: for each action, tools run in the order Maven → JeKa → Gradle. No tool may benefit from a Docker image
   pulled by another one: in cold mode `./clean-caches` removes every base image (Paketo builder/run, lifecycle,
   eclipse-temurin) and the benchmark images in between; in `global-caches` all base images are pulled up front,
-  in the prefetch step.
+  in the prefetch step. Jib does not pull through Docker but into its own cache (`~/.cache/google-cloud-tools-java/jib`
+  on Linux), which Maven and Gradle share: `./clean-caches` wipes it, and the `global-caches` prefetch fills it.
 - **Fresh sandbox (AI agents)**: `./bench-agent` starts one new container per tool (`eclipse-temurin:25-jdk`
   plus `curl`, `unzip` and `git`), copies the committed sources (`git archive HEAD`) into it, and runs one session:
   `test` cold, `test` again unchanged, `test` after adding a private method to `CommentService`, one test class
@@ -164,7 +175,8 @@ Notes:
 2. ✅ **Dry run** of the whole campaign (local and CI) with JeKa 0.11.73, to validate the scripts and workflows.
    It revealed the Ivy download fixed by [#347](https://github.com/jeka-dev/jeka/issues/347); its figures are not published.
 3. ✅ **Upgrade JeKa** to 0.11.74, the release fixing #347 (`jeka.version=0.11.74` in `jeka.properties`).
-   Then to 0.11.75, where the native dependency engine is the default: `jeka.dep.engine` is no longer set.
+   Then to 0.11.75, where the native dependency engine is the default: `jeka.dep.engine` is no longer set,
+   and to 0.11.76 (wrapper scripts included).
 4. ✅ **Smoke test** each tool: `./mvnw clean package`, `./jeka project: build`, `./gradlew clean build -PdisableNative`,
    then one native Docker build per tool. Run the app image once to check it starts.
 5. ✅ **Local, macOS** (Apple M4 Pro, 48 GB): `./bench-local` (Maven, JeKa, Gradle and Gradle `--no-daemon`, warm).
@@ -175,7 +187,9 @@ Notes:
    Read each run with `./ci-report <run-id>`.
 9. **Report**: `./bench-report --ci <global-caches run> <zero-cache run>`, then review the summary and takeaways in
    `docs/report-notes.json`; preview with `python3 -m http.server -d docs`.
-10. ✅ (except Windows) Fill in the tables below (with image sizes and their base image), then rewrite the observations
+10. **Jib**: measure the *JVM Docker image with Jib* action (Maven and Gradle), added after the 2026-12-01 campaign:
+    in every context except the fresh sandbox, at the next campaign.
+11. ✅ (except Windows) Fill in the tables below (with image sizes and their base image), then rewrite the observations
    from the new figures only.
 
 ---
@@ -192,7 +206,11 @@ Notes:
 | Build JAR from scratch (incl. tests)    | 5.30s  | 5.29s  | 3.89s  | 10.73s             |
 | Native executable from compiled classes | 1m 20s | 1m 15s | 1m 14s | 2m 18s             |
 | JVM Docker image from scratch           | 13.19s | 6.12s  | 8.66s  | 15.09s             |
+| JVM Docker image with Jib               | –      | n/a    | –      | –                  |
 | Native Docker image from scratch        | 1m 13s | 1m 2s  | 1m 11s | 1m 21s             |
+
+*JVM Docker image with Jib*: added after this campaign, measured at the next one (– not measured yet;
+n/a: JeKa has no Jib integration).
 
 Takeaways: with its daemon, Gradle is fastest on short actions (clean, compile, JAR); JeKa and Maven are close
 behind. JeKa is fastest on Docker images: twice as fast as Maven for the JVM image, as it generates a Dockerfile
@@ -226,6 +244,7 @@ actions and much faster for JVM Docker images, as it generates a Dockerfile inst
 | Build JAR from scratch (incl. tests)    | –     | –    | –      | –                  |
 | Native executable from compiled classes | –     | –    | –      | –                  |
 | JVM Docker image from scratch           | –     | –    | –      | –                  |
+| JVM Docker image with Jib               | –     | n/a  | –      | –                  |
 | Native Docker image from scratch        | –     | –    | –      | –                  |
 
 <details>
@@ -251,6 +270,7 @@ slower than on macOS, making a native Docker build cheaper than a local native e
 | Build JAR from scratch (incl. tests)    | 11s / 10s / 7s                         | 23s / 18s / 43s                     |
 | Native executable from compiled classes | 5m 31s / 5m 11s / 5m 18s               | 7m 26s / 6m 49s / 7m 22s            |
 | JVM Docker image from scratch           | 24s / 14s / 14s                        | 1m 11s / 20s / 1m 16s               |
+| JVM Docker image with Jib               | – / n/a / –                            | – / n/a / –                         |
 | Native Docker image from scratch        | 3m 32s / 3m 17s / 3m 18s               | 5m 36s / 4m 30s / 5m 33s            |
 
 Median of 3 jobs; runs [46548514613](https://github.com/jeka-dev/benchmark-jeka-maven-gradle/actions/runs/46548514613)
@@ -327,6 +347,8 @@ Sizes depend on the image store, so they are compared between tools, not with th
 | JeKa native    | 192 MB | paketobuildpacks/run-jammy-tiny           |
 | Gradle JVM     | 676 MB | paketobuildpacks/ubuntu-resolute-run-tiny |
 | Gradle native  | 327 MB | paketobuildpacks/ubuntu-resolute-run-tiny |
+| Maven Jib      | –      | eclipse-temurin:25-jre                    |
+| Gradle Jib     | –      | eclipse-temurin:25-jre                    |
 
 Maven and Gradle produce the same images, as both run the same Spring Boot buildpacks. JeKa's images are the
 smallest: 45 % smaller for the JVM image (Alpine JRE base) and 40 % smaller for the native one.
@@ -349,7 +371,7 @@ smallest: 45 % smaller for the JVM image (Alpine JRE base) and 40 % smaller for 
 ## ⚙️ Build configuration
 
 The configuration needed by each tool to perform all the actions above.
-Dependencies are declared in `pom.xml`, `build.gradle` and `jeka.project.deps` respectively.
+Dependencies are declared in `pom.xml`, `build.gradle` and `jeka.project.deps` respectively, all in `sample-apps/taskboard/`.
 
 ### Maven `pom.xml`
 ```xml
@@ -383,6 +405,11 @@ Dependencies are declared in `pom.xml`, `build.gradle` and `jeka.project.deps` r
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
+            <plugin>
+                <groupId>com.google.cloud.tools</groupId>
+                <artifactId>jib-maven-plugin</artifactId>
+                <version>3.5.3</version>
+            </plugin>
         </plugins>
     </build>
 
@@ -395,7 +422,7 @@ Dependencies are declared in `pom.xml`, `build.gradle` and `jeka.project.deps` r
 
 ### JeKa `jeka.properties`
 ```properties
-jeka.version=0.11.75
+jeka.version=0.11.76
 jeka.java.version=25
 jeka.java.distrib=graalvm
 
@@ -419,6 +446,7 @@ buildscript {
 plugins {
     id 'java'
     id 'org.springframework.boot' version '4.2.0'
+    id 'com.google.cloud.tools.jib' version '3.5.5'
 }
 
 apply plugin: 'io.spring.dependency-management'

@@ -191,7 +191,7 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
 <header class="masthead">
   <div class="label" id="kicker">JeKa project · Benchmark report</div>
   <h1>Spring Boot Build Benchmark: Maven, JeKa and Gradle</h1>
-  <p class="lede">Six everyday build actions on the same Spring Boot<span id="boot-short"></span> microservice, measured on a developer
+  <p class="lede">Seven everyday build actions (JVM Docker images both with buildpacks and with Jib) on the same Spring Boot<span id="boot-short"></span> microservice, measured on a developer
     workstation, on GitHub Actions with and without caches, and in the fresh sandbox an AI coding agent starts from.</p>
   <div class="meta-row" id="meta"></div>
 </header>
@@ -234,7 +234,8 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
   <div class="section-head">
     <div class="label">2</div>
     <h2 id="h-setup">Test setup</h2>
-    <p class="prose">The application is a REST and GraphQL API sized like an average microservice: ten business domains
+    <p class="prose">The application, <strong>TaskBoard</strong> (<code>sample-apps/taskboard</code>), is a project and task
+      tracker: a REST and GraphQL API sized like an average microservice, with ten business domains
       (tasks, projects, teams, members, comments, tags, milestones, attachments, notifications, invoices), each with its
       model, status lifecycle, validation, in-memory repository, service, REST and GraphQL controllers. It is derived
       from the Baeldung Spring Boot Native tutorial. The three tools build the same sources with their default
@@ -283,17 +284,23 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
           <tr><td>JAR incl. tests</td><td><code>clean package</code></td><td><code>project: build</code></td><td><code>clean build -PdisableNative</code></td></tr>
           <tr><td>Native executable</td><td><code>-Pnative native:compile</code></td><td><code>native: compile</code></td><td><code>nativeCompile</code> (<code>--rerun-tasks</code> when warm)</td></tr>
           <tr><td>JVM Docker image</td><td><code>clean spring-boot:build-image</code></td><td><code>--clean test docker: build</code></td><td><code>clean bootBuildImage -PdisableNative</code></td></tr>
+          <tr><td>JVM Docker image, Jib</td><td><code>clean test jib:dockerBuild</code></td><td>–</td><td><code>clean test jibDockerBuild -PdisableNative</code></td></tr>
           <tr><td>Native Docker image</td><td><code>clean -Pnative spring-boot:build-image</code></td><td><code>--clean test docker: buildNative</code></td><td><code>clean bootBuildImage</code></td></tr>
         </tbody>
       </table>
     </div>
     <ul class="plain prose note">
+      <li>Commands run in <code>sample-apps/taskboard/</code>, which holds the application, its three build files and their wrappers.</li>
       <li>JeKa <code>project: build</code> cleans <code>jeka-output/</code>, then compiles, tests and packs the JAR.</li>
       <li>The native executable is built from already compiled classes; the Docker images are built from scratch, tests included.</li>
       <li>The <em>Gradle (no daemon)</em> column runs the same commands with <code>--no-daemon</code>.</li>
       <li>Plugins: Maven uses <code>spring-boot-maven-plugin</code> and <code>native-maven-plugin</code>; JeKa its
         <code>springboot-plugin</code>, with built-in native and Docker support; Gradle <code>org.springframework.boot</code>
-        and <code>native-gradle-plugin</code>.</li>
+        and <code>native-gradle-plugin</code>. Both Maven and Gradle also have Google's Jib plugin
+        (<code>jib-maven-plugin</code>, <code>com.google.cloud.tools.jib</code>), with its default base image.</li>
+      <li><em>JVM Docker image, Jib</em> builds the JVM image without buildpacks, layer by layer from the compiled classes,
+        as an alternative to Spring Boot's <code>build-image</code>. JeKa has no Jib integration: its <code>docker: build</code>,
+        which writes a Dockerfile, is its counterpart.</li>
     </ul>
   </div>
 </section>
@@ -419,7 +426,8 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
           installation; in CI, <code>JEKA_JDK_HOME</code> makes JeKa use the runner's GraalVM.</li>
         <li>JeKa uses its native dependency engine (the default since 0.11.75), which resolves as Maven does, without Ivy.</li>
         <li>Warm Gradle native builds need <code>--rerun-tasks</code>, otherwise the second run is up to date and measures nothing.</li>
-        <li>No tool benefits from an image pulled by another: base images are wiped (zero cache) or pulled up front (global caches).</li>
+        <li>No tool benefits from an image pulled by another: base images are wiped (zero cache) or pulled up front (global caches),
+          Jib's own base image cache included.</li>
       </ul>
     </div>
     <div>
@@ -442,7 +450,7 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
     <div class="label">8</div>
     <h2 id="h-config">Build configuration</h2>
     <p class="prose">The complete build files each tool needs to perform all the actions above, dependencies included,
-      as committed in the repository.</p>
+      as committed in <code>sample-apps/taskboard/</code>.</p>
   </div>
   <div class="config">
     <div>
@@ -532,9 +540,11 @@ cd benchmark-jeka-maven-gradle
   const K3 = ["maven", "jeka", "gradle"];
   const K4 = ["maven", "jeka", "gradle", "gradleNd"];
   const ACTIONS = { "clean": "Clean", "compile": "Compile", "jar": "JAR incl. tests", "native": "Native executable",
-    "docker-jvm": "JVM Docker image", "docker-native": "Native Docker image" };
-  const LOCAL_ORDER = ["clean", "compile", "jar", "native", "docker-jvm", "docker-native"];
-  const CI_ORDER = ["jar", "docker-jvm", "docker-native", "native"];
+    "docker-jvm": "JVM Docker image", "docker-jib": "JVM Docker image, Jib", "docker-native": "Native Docker image" };
+  const LOCAL_ORDER = ["clean", "compile", "jar", "native", "docker-jvm", "docker-jib", "docker-native"];
+  const CI_ORDER = ["jar", "docker-jvm", "docker-jib", "docker-native", "native"];
+  // Actions some tools do not have (Jib: Maven and Gradle only) show no bar and "–" for them.
+  const has = (m, k) => m != null && m[k] != null;
   const LOOP = { edits: 10, singles: 5 };   // typical agent test loop, see "Tokens in a typical test loop"
   const STEPS = { "test-cold": "test, cold (first command)", "test-rerun": "test again, nothing changed",
     "test-edit": "test after editing one class", "test-single": "one test class", "test-quiet": "test, quiet flag" };
@@ -659,7 +669,7 @@ cd benchmark-jeka-maven-gradle
 
     const localActions = LOCAL_ORDER.filter(a => local[a]);
     const localTools = K4.filter(k => localActions.some(a => local[a][k]));
-    fill("chart-local", localActions.map(a => chart(ACTIONS[a], localTools.map(k => ({ key: k, value: local[a][k][1], label: dur(local[a][k][1], 2),
+    fill("chart-local", localActions.map(a => chart(ACTIONS[a], localTools.filter(k => has(local[a], k)).map(k => ({ key: k, value: local[a][k][1], label: dur(local[a][k][1], 2),
       tip: TOOLS[k].name + " · " + ACTIONS[a] + ": " + dur(local[a][k][1], 2) + " (second run); first run " + dur(local[a][k][0], 2) })))));
     $("note-local").innerHTML = [L.machine, "Wall-clock time of the second run, measured with <code>./bench-local</code> on " +
       longDate(L.date) + (L.time ? " at " + L.time : "") + (notes.localConditions ? ", " + notes.localConditions : "")].filter(Boolean).join(". ") + ".";
@@ -712,9 +722,10 @@ cd benchmark-jeka-maven-gradle
 
     // Sizes
     const img = L.images || {}, bin = L.nativeBinaries || {};
-    const sizeRows = [["docker-jvm", "JVM Docker image", k => (img[k] || {})["docker-jvm"]], ["docker-native", "Native Docker image", k => (img[k] || {})["docker-native"]],
-      ["binary", "Native executable", k => bin[k]]].filter(([, , f]) => K3.every(k => f(k) != null));
-    fill("chart-size", sizeRows.map(([, what, f]) => chart(what, K3.map(k => ({ key: k, value: f(k), label: Math.round(f(k)) + " MB", tip: TOOLS[k].name + " · " + what + ": " + Math.round(f(k)) + " MB" })), 90)));
+    const IMAGES = ["docker-jvm", "docker-jib", "docker-native"], IMAGE_NAMES = { "docker-jvm": " JVM", "docker-jib": " JVM, Jib", "docker-native": " native" };
+    const sizeRows = [...IMAGES.map(a => [a, ACTIONS[a], k => (img[k] || {})[a]]), ["binary", "Native executable", k => bin[k]]]
+      .filter(([, , f]) => K3.filter(k => f(k) != null).length >= 2);
+    fill("chart-size", sizeRows.map(([, what, f]) => chart(what, K3.filter(k => f(k) != null).map(k => ({ key: k, value: f(k), label: Math.round(f(k)) + " MB", tip: TOOLS[k].name + " · " + what + ": " + Math.round(f(k)) + " MB" })), 90)));
     const base = notes.baseImages || {};
     const sz = el("table");
     const unpackedSizes = L.imageSizeKind === "unpacked", zip = L.imagesCompressed || {}, dock = L.imagesDocker || {};
@@ -723,8 +734,8 @@ cd benchmark-jeka-maven-gradle
     const szb = el("tbody");
     const minOf = a => Math.min(...K3.map(k => (img[k] || {})[a]).filter(x => x != null));
     K3.forEach(k => {
-      ["docker-jvm", "docker-native"].forEach(a => { const s = (img[k] || {})[a], min = minOf(a); if (s == null) return;
-        const tr = el("tr"); tr.append(el("td", null, TOOLS[k].name + (a === "docker-jvm" ? " JVM" : " native")),
+      IMAGES.forEach(a => { const s = (img[k] || {})[a], min = minOf(a); if (s == null) return;
+        const tr = el("tr"); tr.append(el("td", null, TOOLS[k].name + IMAGE_NAMES[a]),
           el("td", "r num" + (s === min ? " best" : ""), Math.round(s) + " MB"));
         if (unpackedSizes) [zip, dock].forEach(m => tr.append(el("td", "r num", (m[k] || {})[a] != null ? Math.round(m[k][a]) + " MB" : "")));
         const td = el("td"); if ((base[k] || {})[a]) td.append(el("code", null, base[k][a])); tr.append(td); szb.append(tr); });
@@ -738,7 +749,7 @@ cd benchmark-jeka-maven-gradle
 
     // Smoke tests: one sentence in the method section; failures are named.
     {
-      const what = { jar: "JAR", native: "native executable", "docker-jvm": "JVM image", "docker-native": "native image" };
+      const what = { jar: "JAR", native: "native executable", "docker-jvm": "JVM image", "docker-jib": "Jib image", "docker-native": "native image" };
       const parts = [], failures = [];
       if (L.smoke) {
         const all = Object.entries(L.smoke).flatMap(([k, m]) => Object.entries(m).map(([a, r]) => [k, a, r]));
@@ -766,7 +777,8 @@ cd benchmark-jeka-maven-gradle
     }));
 
     // Tables
-    const cells = (values, fmt) => { const min = Math.min(...values); return values.map(x => ({ t: fmt(x), best: x === min })); };
+    const cells = (values, fmt) => { const min = Math.min(...values.filter(x => x != null));
+      return values.map(x => x == null ? { t: "–" } : { t: fmt(x), best: x === min }); };
     function table(host, head, rows, caption, note) {
       const t = el("table"); if (caption) t.append(el("caption", "label", caption));
       const thead = el("thead"), tr = el("tr"); head.forEach((h, i) => tr.append(el("th", i && !h.left ? "r" : null, h.t || h))); thead.append(tr); t.append(thead);
@@ -776,15 +788,18 @@ cd benchmark-jeka-maven-gradle
       t.append(tb); const h = typeof host === "string" ? $(host) : host; h.append(t); if (note) h.append(el("p", "note", note));
     }
     table("table-local", ["Action", ...localTools.map(k => TOOLS[k].name.replace("Gradle (no daemon)", "No daemon")), ...localTools.map(k => TOOLS[k].name.replace("Gradle (no daemon)", "No daemon") + " 1st")],
-      localActions.map(a => [ACTIONS[a], ...cells(localTools.map(k => local[a][k][1]), s => dur(s, 2)), ...localTools.map(k => ({ t: dur(local[a][k][0], 2), dim: true }))]),
+      localActions.map(a => [ACTIONS[a], ...cells(localTools.map(k => has(local[a], k) ? local[a][k][1] : null), s => dur(s, 2)),
+        ...localTools.map(k => ({ t: has(local[a], k) ? dur(local[a][k][0], 2) : "–", dim: true }))]),
       null, "● fastest second run. First runs, in grey, are for reference only.");
     const ciActions = CI_ORDER.filter(a => ciGlobal[a] && ciZero[a]);
     table("table-ci", ["Action", "Global · Maven", "Global · JeKa", "Global · Gradle", "Zero · Maven", "Zero · JeKa", "Zero · Gradle"],
       ciActions.map(a => { const g = ciGlobal[a], z = ciZero[a];
-        const gc = cells(K3.map(k => g[k][0]), s => Math.round(s) + " s"), zc = cells(K3.map(k => z[k][0]), s => Math.round(s) + " s");
-        K3.forEach((k, j) => { gc[j].t += " (" + Math.round(g[k][1]) + "–" + Math.round(g[k][2]) + ")"; zc[j].t += " (" + Math.round(z[k][1]) + "–" + Math.round(z[k][2]) + ")"; });
+        const gc = cells(K3.map(k => has(g, k) ? g[k][0] : null), s => Math.round(s) + " s"), zc = cells(K3.map(k => has(z, k) ? z[k][0] : null), s => Math.round(s) + " s");
+        K3.forEach((k, j) => { if (has(g, k)) gc[j].t += " (" + Math.round(g[k][1]) + "–" + Math.round(g[k][2]) + ")";
+          if (has(z, k)) zc[j].t += " (" + Math.round(z[k][1]) + "–" + Math.round(z[k][2]) + ")"; });
         return [ACTIONS[a], ...gc, ...zc]; }), "Median (min–max), seconds", "● fastest of its pipeline.");
     table("table-ci", ["Action", "Maven", "JeKa", "Gradle"], ciActions.map(a => [ACTIONS[a], ...K3.map(k => {
+      if (!has(ciZero[a], k) || !has(ciGlobal[a], k)) return { t: "–" };
       const z = ciZero[a][k][0], g = ciGlobal[a][k][0]; return { t: Math.round(z - g) + " s (" + Math.round(100 * (z - g) / z) + " %)" }; })]),
       "Time saved by the global caches (zero cache minus global caches, medians)");
     table("table-agent", ["Step", "Maven", "JeKa", "Gradle", "Lines M / J / G", "Bytes M / J / G"],
@@ -798,7 +813,7 @@ cd benchmark-jeka-maven-gradle
       "Every session, seconds");
 
     // Verdict matrix
-    const winners = (vals, d) => { const r = K3.map(k => +fix(vals[k], d)), min = Math.min(...r); return K3.filter((k, i) => r[i] === min); };
+    const winners = (vals, d, keys = K3) => { const r = keys.map(k => +fix(vals[k], d)), min = Math.min(...r); return keys.filter((k, i) => r[i] === min); };
     const chipCell = keys => { const td = el("td");
       if (!keys) { td.append(el("span", "dim", "not measured")); return td; }
       keys.forEach(k => { const ch = el("span", "chip"), i = el("i"); i.style.background = TOOLS[k].color; ch.append(i, document.createTextNode(TOOLS[k].name)); td.append(ch); });
@@ -807,8 +822,12 @@ cd benchmark-jeka-maven-gradle
     ["Action", "Workstation, warm", "CI, global caches", "CI, zero cache"].forEach(h => vr.append(el("th", null, h))); vh.append(vr); vt.append(vh);
     const vb = el("tbody");
     LOCAL_ORDER.forEach(a => {
-      const tr = el("tr"); tr.append(el("td", null, ACTIONS[a]));
-      const pick = (src, f, d) => src && K3.every(k => src[k]) ? winners(Object.fromEntries(K3.map(k => [k, f(src[k])])), d) : null;
+      const srcs = [local[a], ciGlobal[a], ciZero[a]].filter(Boolean); if (!srcs.length) return;
+      const absent = K3.filter(k => !srcs.some(s => has(s, k)));   // e.g. JeKa for Jib: say so, the winner is among the others
+      const tr = el("tr"), label = el("td", null, ACTIONS[a]); tr.append(label);
+      if (absent.length) label.append(el("span", "note", " (no " + absent.map(k => TOOLS[k].name).join(", ") + ")"));
+      const pick = (src, f, d) => { const ks = K3.filter(k => has(src, k));
+        return ks.length >= 2 ? winners(Object.fromEntries(ks.map(k => [k, f(src[k])])), d, ks) : null; };
       tr.append(chipCell(pick(local[a], x => x[1], 1)), chipCell(pick(ciGlobal[a], x => x[0], 0)), chipCell(pick(ciZero[a], x => x[0], 0)));
       vb.append(tr);
     });

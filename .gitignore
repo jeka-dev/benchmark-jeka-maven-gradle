@@ -1,8 +1,10 @@
-/target/
-
-/jeka-output
-/.jeka-work
-/.gradle/
-/build/
+# Build outputs of the application (sample-apps/taskboard)
+target/
+jeka-output/
+.jeka-work/
+.gradle/
+build/
 
 bench-results/
+/jeka-output
+/.jeka-work

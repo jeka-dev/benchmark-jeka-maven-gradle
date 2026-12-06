@@ -17,6 +17,11 @@ fi
 
 OUT="${1:-bench-results/local-$(date +%Y-%m-%d_%H%M)}"
 mkdir -p "$OUT/logs"
+OUT=$(cd "$OUT" && pwd)
+ROOT=$(pwd)
+# The application and its three builds (with their wrappers) live in sample-apps/taskboard: run every build from there.
+APP=sample-apps/taskboard
+cd "$APP" || exit 1
 
 GRAAL="${GRAALVM_HOME:-$HOME/.jeka/cache/jdks/graalvm-25}"
 export JAVA_HOME="$GRAAL" GRAALVM_HOME="$GRAAL"
@@ -66,7 +71,7 @@ image_size() { # action tool image
 # Starts the build output once and calls its API (see ./smoke-test). Runs after the timed commands, never inside.
 smoke() { # action tool kind target
   local result=OK
-  ./smoke-test "$3" "$4" > "$OUT/logs/smoke_${1}_${2}.log" 2>&1 || result=FAILED
+  "$ROOT/smoke-test" "$3" "$4" > "$OUT/logs/smoke_${1}_${2}.log" 2>&1 || result=FAILED
   printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$4" "$result" >> "$OUT/smoke.tsv"
   echo "$(date +%T) $1 $2 smoke test $result"
 }
@@ -84,7 +89,7 @@ smoke() { # action tool kind target
   ./mvnw -v 2>/dev/null | head -1
   ./gradlew -v -PdisableNative 2>/dev/null | grep '^Gradle'
   grep -E '^jeka\.(version|dep\.engine)' jeka.properties
-  echo "commit: $(git rev-parse --short HEAD)$(git diff --quiet HEAD -- src pom.xml build.gradle jeka.properties jeka.project.deps || echo ' (with uncommitted changes)')"
+  echo "commit: $(git rev-parse --short HEAD)$(git diff --quiet HEAD -- . || echo ' (with uncommitted changes)')"
 } > "$OUT/env.txt" 2>&1
 cat "$OUT/env.txt"
 
@@ -112,8 +117,8 @@ run jar jeka $J project: build
 run jar gradle $G clean build -PdisableNative
 run jar gradle-nodaemon $GN clean build -PdisableNative
 smoke jar maven jar target/benchmark-maven-0.0.1-SNAPSHOT.jar
-smoke jar jeka jar jeka-output/benchmark-jeka-maven-gradle.jar
-smoke jar gradle jar build/libs/benchmark-jeka-maven-gradle-0.0.1-SNAPSHOT.jar
+smoke jar jeka jar jeka-output/taskboard.jar
+smoke jar gradle jar build/libs/taskboard-0.0.1-SNAPSHOT.jar
 
 # nativeCompile is incremental: without --rerun-tasks the second run is UP-TO-DATE and measures nothing.
 run native maven $M -Pnative native:compile
@@ -121,33 +126,45 @@ run native jeka $J native: compile
 run native gradle $G nativeCompile --rerun-tasks
 run native gradle-nodaemon $GN nativeCompile --rerun-tasks
 smoke native maven exec target/benchmark-maven
-smoke native jeka exec jeka-output/benchmark-jeka-maven-gradle
-smoke native gradle exec build/native/nativeCompile/benchmark-jeka-maven-gradle
+smoke native jeka exec jeka-output/taskboard
+smoke native gradle exec build/native/nativeCompile/taskboard
 # Native binary sizes (the Docker actions below clean the output dirs, so read them now).
-ls -l target/benchmark-maven jeka-output/benchmark-jeka-maven-gradle \
-  build/native/nativeCompile/benchmark-jeka-maven-gradle 2>/dev/null \
+ls -l target/benchmark-maven jeka-output/taskboard \
+  build/native/nativeCompile/taskboard 2>/dev/null \
   | awk '{printf "%s\t%.0f MB\n", $NF, $5/1000000}' > "$OUT/native-binaries.tsv"
 
 run docker-jvm maven $M clean spring-boot:build-image
 image_size docker-jvm maven benchmark-maven:0.0.1-SNAPSHOT
 smoke docker-jvm maven image benchmark-maven:0.0.1-SNAPSHOT
 run docker-jvm jeka $J --clean test docker: build
-image_size docker-jvm jeka benchmark-jeka-maven-gradle:latest
-smoke docker-jvm jeka image benchmark-jeka-maven-gradle:latest
+image_size docker-jvm jeka taskboard:latest
+smoke docker-jvm jeka image taskboard:latest
 run docker-jvm gradle $G clean bootBuildImage -PdisableNative
-image_size docker-jvm gradle benchmark-jeka-maven-gradle:0.0.1-SNAPSHOT
-smoke docker-jvm gradle image benchmark-jeka-maven-gradle:0.0.1-SNAPSHOT
+image_size docker-jvm gradle taskboard:0.0.1-SNAPSHOT
+smoke docker-jvm gradle image taskboard:0.0.1-SNAPSHOT
 run docker-jvm gradle-nodaemon $GN clean bootBuildImage -PdisableNative
+
+# Jib (Maven and Gradle only: JeKa has no Jib integration, and its 'docker: build' already skips buildpacks).
+# Jib builds linux/amd64 by default: ask for the host architecture, as buildpacks and JeKa do.
+JIB_PLATFORM=""
+case "$(uname -m)" in arm64|aarch64) JIB_PLATFORM="-Djib.from.platforms=linux/arm64" ;; esac
+run docker-jib maven $M clean test jib:dockerBuild $JIB_PLATFORM
+image_size docker-jib maven benchmark-maven:0.0.1-SNAPSHOT
+smoke docker-jib maven image benchmark-maven:0.0.1-SNAPSHOT
+run docker-jib gradle $G clean test jibDockerBuild -PdisableNative $JIB_PLATFORM
+image_size docker-jib gradle taskboard:0.0.1-SNAPSHOT
+smoke docker-jib gradle image taskboard:0.0.1-SNAPSHOT
+run docker-jib gradle-nodaemon $GN clean test jibDockerBuild -PdisableNative $JIB_PLATFORM
 
 run docker-native maven $M clean -Pnative spring-boot:build-image
 image_size docker-native maven benchmark-maven:0.0.1-SNAPSHOT
 smoke docker-native maven image benchmark-maven:0.0.1-SNAPSHOT
 run docker-native jeka $J --clean test docker: buildNative
-image_size docker-native jeka native-benchmark-jeka-maven-gradle:latest
-smoke docker-native jeka image native-benchmark-jeka-maven-gradle:latest
+image_size docker-native jeka native-taskboard:latest
+smoke docker-native jeka image native-taskboard:latest
 run docker-native gradle $G clean bootBuildImage
-image_size docker-native gradle benchmark-jeka-maven-gradle:0.0.1-SNAPSHOT
-smoke docker-native gradle image benchmark-jeka-maven-gradle:0.0.1-SNAPSHOT
+image_size docker-native gradle taskboard:0.0.1-SNAPSHOT
+smoke docker-native gradle image taskboard:0.0.1-SNAPSHOT
 run docker-native gradle-nodaemon $GN clean bootBuildImage
 
 ./gradlew --stop > /dev/null 2>&1

@@ -22,7 +22,7 @@ import json, pathlib, statistics, sys
 from datetime import datetime
 
 parse = lambda s: datetime.fromisoformat(s.replace("Z", "+00:00"))
-MEASURED = ("build jar", "JVM Docker", "native Docker", "native exec")
+MEASURED = ("build jar", "JVM Docker", "Jib Docker", "native Docker", "native exec")
 
 by_workflow = {}
 for f in sorted(pathlib.Path(sys.argv[1]).glob("*.json")):

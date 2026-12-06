@@ -25,14 +25,16 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+APP = ROOT / "sample-apps" / "taskboard"   # the benchmarked application and its build files
 DATA = ROOT / "docs" / "data.json"
 NOTES = ROOT / "docs" / "report-notes.json"
 TOOLS = {"maven": "maven", "jeka": "jeka", "gradle": "gradle", "gradle-nodaemon": "gradleNd"}
 BUILD_FILES = ["pom.xml", "jeka.properties", "jeka.project.deps", "build.gradle"]
-CI_STEPS = {"build jar": "jar", "JVM Docker": "docker-jvm", "native Docker": "docker-native", "native exec": "native"}
+CI_STEPS = {"build jar": "jar", "JVM Docker": "docker-jvm", "Jib Docker": "docker-jib", "native Docker": "docker-native",
+            "native exec": "native"}
 CI_TOOLS = {"Maven": "maven", "Jeka": "jeka", "Gradle": "gradle"}
-CI_CHECKS = {"check jar": "jar", "check JVM image": "docker-jvm", "check native image": "docker-native",
-             "check native binary": "native"}
+CI_CHECKS = {"check jar": "jar", "check JVM image": "docker-jvm", "check Jib image": "docker-jib",
+             "check native image": "docker-native", "check native binary": "native"}
 
 
 def fail(msg):
@@ -181,8 +183,8 @@ def read_ci(run_ids):
 
 
 def versions():
-    pom = (ROOT / "pom.xml").read_text()
-    props = (ROOT / "jeka.properties").read_text()
+    pom = (APP / "pom.xml").read_text()
+    props = (APP / "jeka.properties").read_text()
     wf = (ROOT / ".github" / "workflows" / "global-caches.yml").read_text()
     pick = lambda pattern, text: (re.search(pattern, text, re.M) or [None, None])[1]
     return {
@@ -245,7 +247,7 @@ def main():
         },
         "local": local, "agent": agent, "ci": ci,
         "windows": old.get("windows"),
-        "buildFiles": {name: (ROOT / name).read_text().rstrip() for name in BUILD_FILES},
+        "buildFiles": {name: (APP / name).read_text().rstrip() for name in BUILD_FILES},
         "previous": old.get("previous") if same_campaign else summarize(old),
     }
     DATA.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n")

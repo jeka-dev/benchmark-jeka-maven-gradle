@@ -32,8 +32,8 @@ existing results. Say in one line what you will run, then start.
 
 - Work in the user's checkout, on `master`, up to date (`git pull --rebase --autostash`). Never touch their unrelated
   changes (e.g. `.idea/`): stage files by name, never `git add -A`.
-- If you need a worktree, its folder must be named `benchmark-jeka-maven-gradle`: image and binary names derive from it
-  (put it under a scratch parent folder).
+- If you need a worktree, put it under a scratch parent folder; its name does not matter, as image and binary names
+  derive from the application folder (`sample-apps/taskboard`).
 - Docker Desktop running; note its image store (`docker info --format '{{json .DriverStatus}}'` shows `io.containerd.snapshotter.v1` for containerd, which changes image
   sizes) and its CPUs and memory.
 - **The machine must be quiet**: no other build, IDE indexing, test run or other agent session. A previous campaign
@@ -45,10 +45,11 @@ existing results. Say in one line what you will run, then start.
 
 ## 2. Upgrade and smoke test (when versions change)
 
-- Apply the change equivalently to all three builds (`pom.xml`, `build.gradle`, `jeka.properties`/`jeka.project.deps`),
+- Apply the change equivalently to all three builds (`pom.xml`, `build.gradle`, `jeka.properties`/`jeka.project.deps`,
+  in `sample-apps/taskboard/`),
   the workflows (`.github/workflows/*.yml`), `clean-caches` (its Gradle paths are version-specific), and the versions
   in `README.md` and `CLAUDE.md`.
-- Smoke test each tool: `./mvnw clean package`, `./jeka project: build`, `./gradlew clean build -PdisableNative`, then
+- Smoke test each tool, from `sample-apps/taskboard/`: `./mvnw clean package`, `./jeka project: build`, `./gradlew clean build -PdisableNative`, then
   one native Docker build per tool, and check each output with `./smoke-test` (`jar <file>`, `exec <binary>`,
   `image <name>`): it starts the app and calls its REST and GraphQL API. With
   `jeka.dep.engine=native`, check the JeKa logs show no Ivy download.
@@ -91,7 +92,8 @@ Read its warnings: failed commands, missing workflow, or CI figures left from th
   `bench-local` should agree). Report what you checked.
 - **Notes**: `docs/report-notes.json` holds the hand-written text. Rewrite from the new figures only: `summary`,
   `findings` (extra sentences of the 4 tiles), `local`, `ci`, `agent` takeaways, `sessionVerdict`, `sizes`,
-  `baseImages` (from the workflows' `docker pull` lines and JeKa's Dockerfiles), `imageStore`, `pending`, and
+  `baseImages` (from the workflows' `docker pull` lines, JeKa's Dockerfiles, and for `docker-jib` the base image Jib
+  logs: by default `eclipse-temurin:<java>-jre`), `imageStore`, `pending`, and
   `campaign` (what was special about this campaign; empty it if nothing). Every number you write must come from
   `data.json`.
 - **README**: update the result tables and takeaways, the versions table and the *Run plan* status, consistent with the
