@@ -294,6 +294,26 @@ downloads its distribution and starts its daemon first). Gradle is then fastest 
 skips an unchanged test run entirely. JeKa prints the least on every step: about 100 times fewer lines than Maven,
 which matters for an agent that reads all of it.
 
+#### Tokens in a typical test loop
+
+A typical agent task: one first `test` run, then 10 cycles of editing code and running all tests, and 5 runs of a
+single test class, reading the whole output of each command. Computed from the step medians above
+(output bytes / 4, an approximation: actual counts depend on the model's tokenizer).
+
+| Tokens read                  | Maven  | JeKa  | Gradle |
+|------------------------------|--------|-------|--------|
+| First test run               | ≈ 100k | ≈ 233 | ≈ 406  |
+| Each edit-and-test cycle     | ≈ 15k  | ≈ 160 | ≈ 261  |
+| Each cycle, quiet flag (`-q`)| ≈ 12k  | 0     | ≈ 162  |
+| Each single-class run        | ≈ 525  | ≈ 111 | ≈ 234  |
+| **Whole loop**               | **≈ 255k** | **≈ 2.4k** | **≈ 4.2k** |
+| Whole loop, quiet flag       | ≈ 221k | ≈ 0.8k | ≈ 3.2k |
+
+Takeaways: with Maven, the loop alone exceeds a 200k-token context window, mostly from the dependency downloads of the
+first run and the tests' own Spring logs, which `-q` does not remove. JeKa reads about 100 times fewer tokens than Maven
+and 40 % fewer than Gradle. These are counted once, as read: an agent that keeps the outputs in its context pays
+for them again on every later turn.
+
 ### Image sizes
 
 Measured on the macOS workstation (linux/arm64 images), Docker Desktop with the containerd image store.

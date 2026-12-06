@@ -362,6 +362,13 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
     <p class="note">Sum of the 5 steps per session, median of the sessions, min–max in grey. Tokens are estimated at
       4 bytes per token.</p>
   </div>
+  <div class="sub">
+    <h3>Tokens in a typical test loop</h3>
+    <p class="prose" id="loop-text"></p>
+    <div class="multiples" id="chart-loop"></div>
+    <p class="note" id="note-loop"></p>
+    <div class="table-wrap" id="table-loop"></div>
+  </div>
   <div class="takeaways" data-notes="agent"></div>
   <details>
     <summary>Table view, with bytes and every session</summary>
@@ -401,6 +408,8 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
         <li><strong>Sandbox</strong>: several sessions per tool, each in a new container, median per step. Output counted
           in lines and bytes.</li>
         <li><strong>Order</strong>: Maven, then JeKa, then Gradle for each action; rotating order in the sandbox.</li>
+        <li><strong>Smoke tests</strong>: after each build, the JAR, native executable or image is started once and its
+          REST and GraphQL API called, outside the timing. <span id="smoke-result"></span></li>
       </ul>
     </div>
     <div>
@@ -408,8 +417,6 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
       <ul class="plain">
         <li>All tools build on the same GraalVM<span id="java-fair"></span> JDK. Locally, JeKa provisions it and Maven and Gradle use the same
           installation; in CI, <code>JEKA_JDK_HOME</code> makes JeKa use the runner's GraalVM.</li>
-        <li><strong>Smoke tests</strong>: after each build, the JAR, native executable or image is started once and its
-          REST and GraphQL API called, outside the timing. <span id="smoke-result"></span></li>
         <li>JeKa uses its native dependency engine (the default since 0.11.75), which resolves as Maven does, without Ivy.</li>
         <li>Warm Gradle native builds need <code>--rerun-tasks</code>, otherwise the second run is up to date and measures nothing.</li>
         <li>No tool benefits from an image pulled by another: base images are wiped (zero cache) or pulled up front (global caches).</li>
@@ -528,6 +535,7 @@ cd benchmark-jeka-maven-gradle
     "docker-jvm": "JVM Docker image", "docker-native": "Native Docker image" };
   const LOCAL_ORDER = ["clean", "compile", "jar", "native", "docker-jvm", "docker-native"];
   const CI_ORDER = ["jar", "docker-jvm", "docker-native", "native"];
+  const LOOP = { edits: 10, singles: 5 };   // typical agent test loop, see "Tokens in a typical test loop"
   const STEPS = { "test-cold": "test, cold (first command)", "test-rerun": "test again, nothing changed",
     "test-edit": "test after editing one class", "test-single": "one test class", "test-quiet": "test, quiet flag" };
   const REPO = "https://github.com/jeka-dev/benchmark-jeka-maven-gradle";
@@ -674,6 +682,29 @@ cd benchmark-jeka-maven-gradle
       chart("Output read, " + agent.length + " steps", K3.map(k => ({ key: k, value: session[k].bytes, label: bytes(session[k].bytes) + " · ≈ " + tokens(session[k].bytes) + " tokens",
         tip: TOOLS[k].name + " · whole session: " + fmtInt(session[k].lines) + " lines, " + bytes(session[k].bytes) + ", ≈ " + tokens(session[k].bytes) + " tokens" })), 200)
     ]);
+    // Typical test loop: 1 cold test run, LOOP.edits edit-and-test cycles, LOOP.singles single-class runs.
+    if (cold && edit && step("test-single")) {
+      const single = step("test-single"), quiet = step("test-quiet");
+      const loopBytes = (k, cycle) => cold[k].bytes + LOOP.edits * cycle + LOOP.singles * single[k].bytes;
+      const def = Object.fromEntries(K3.map(k => [k, loopBytes(k, edit[k].bytes)]));
+      const q = quiet ? Object.fromEntries(K3.map(k => [k, loopBytes(k, quiet[k].bytes)])) : null;
+      $("loop-text").innerHTML = "A typical agent task: one first <code>test</code> run, then " + LOOP.edits +
+        " cycles of editing code and running all tests, and " + LOOP.singles + " runs of a single test class. The agent reads the whole output of each command into its context.";
+      const loopChart = (title, m) => chart(title, K3.map(k => ({ key: k, value: m[k], label: "≈ " + tokens(m[k]) + " tokens",
+        tip: TOOLS[k].name + " · " + title + ": " + bytes(m[k]) + ", ≈ " + tokens(m[k]) + " tokens" })), 150);
+      fill("chart-loop", [loopChart("Default output", def), ...(q ? [loopChart("Quiet flag on full test runs", q)] : [])]);
+      $("note-loop").innerHTML = "Computed from the step medians above: cold run + " + LOOP.edits + " × <em>test after editing one class</em> + " +
+        LOOP.singles + " × <em>one test class</em>" + (q ? "; the quiet variant uses the <em>test, quiet flag</em> output for the " + LOOP.edits + " cycles" : "") +
+        ". About 4 bytes per token; actual counts depend on the model's tokenizer. Tokens are counted once, as read; an agent that keeps them in its context pays for them again on every later turn.";
+      const tok = vals => { const min = Math.min(...vals); return vals.map(b => ({ t: "≈ " + tokens(b), best: b === min })); };
+      table("table-loop", ["Tokens", "Maven", "JeKa", "Gradle"], [
+        ["First test run", ...tok(K3.map(k => cold[k].bytes))],
+        ["Each edit-and-test cycle", ...tok(K3.map(k => edit[k].bytes))],
+        ...(quiet ? [["Each cycle, quiet flag", ...tok(K3.map(k => quiet[k].bytes))]] : []),
+        ["Each single-class run", ...tok(K3.map(k => single[k].bytes))],
+        ["Whole loop", ...tok(K3.map(k => def[k]))],
+        ...(q ? [["Whole loop, quiet flag", ...tok(K3.map(k => q[k]))]] : [])]);
+    }
     $("session-count").textContent = sessions.length + " times";
     $("note-agent").innerHTML = "Median of " + sessions.length + " sessions, measured with <code>./bench-agent</code> on " + longDate(A.date) +
       (A.commit ? ', commit <span class="num">' + A.commit.split(" ")[0] + "</span>" : "") +
@@ -695,6 +726,7 @@ cd benchmark-jeka-maven-gradle
       ["docker-jvm", "docker-native"].forEach(a => { const s = (img[k] || {})[a], min = minOf(a); if (s == null) return;
         const tr = el("tr"); tr.append(el("td", null, TOOLS[k].name + (a === "docker-jvm" ? " JVM" : " native")),
           el("td", "r num" + (s === min ? " best" : ""), Math.round(s) + " MB"));
+        if (unpackedSizes) [zip, dock].forEach(m => tr.append(el("td", "r num", (m[k] || {})[a] != null ? Math.round(m[k][a]) + " MB" : "")));
         const td = el("td"); if ((base[k] || {})[a]) td.append(el("code", null, base[k][a])); tr.append(td); szb.append(tr); });
     });
     sz.append(szb); $("table-size").append(sz);
@@ -703,6 +735,29 @@ cd benchmark-jeka-maven-gradle
       (unpackedSizes ? ". Unpacked: the files in the image (docker export), the figure compared here. Compressed: these files gzipped, an estimate of what a registry stores and a pull transfers. " +
         "Docker reports: the size Docker shows, which with the containerd image store adds the stored layers to the unpacked files, and counts buildpack layers uncompressed. ● smallest."
         : ". Sizes depend on the image store, so they compare the tools with each other, not with other measurements. ● smallest.");
+
+    // Smoke tests: one sentence in the method section; failures are named.
+    {
+      const what = { jar: "JAR", native: "native executable", "docker-jvm": "JVM image", "docker-native": "native image" };
+      const parts = [], failures = [];
+      if (L.smoke) {
+        const all = Object.entries(L.smoke).flatMap(([k, m]) => Object.entries(m).map(([a, r]) => [k, a, r]));
+        parts.push("workstation " + all.filter(x => x[2] === "OK").length + " of " + all.length);
+        all.filter(x => x[2] !== "OK").forEach(([k, a]) => failures.push(TOOLS[k].name + " " + (what[a] || a) + " (workstation)"));
+      }
+      Object.entries(CI).forEach(([wf, c]) => {
+        if (!c.checks) return;
+        const all = Object.entries(c.checks).flatMap(([a, m]) => Object.entries(m).map(([k, pt]) => [k, a, pt]));
+        parts.push("CI " + wf.replace("-", " ") + " " + all.reduce((s, x) => s + x[2][0], 0) + " of " + all.reduce((s, x) => s + x[2][1], 0));
+        all.filter(x => x[2][0] < x[2][1]).forEach(([k, a, pt]) => failures.push(TOOLS[k].name + " " + (what[a] || a) + " (CI " + wf.replace("-", " ") + ", " + (pt[1] - pt[0]) + " of " + pt[1] + " jobs)"));
+      });
+      const box = $("smoke-result");
+      if (!parts.length) box.textContent = "Not run in this campaign.";
+      else {
+        box.textContent = "Passed: " + parts.join("; ") + ".";
+        if (failures.length) box.append(" ", el("strong", null, "Not starting: " + failures.join(", ") + ". The build time of these outputs is shown, but the output does not work."));
+      }
+    }
 
     // Legends
     document.querySelectorAll("[data-legend]").forEach(l => l.dataset.legend.split(",").forEach(k => {
@@ -728,7 +783,6 @@ cd benchmark-jeka-maven-gradle
       ciActions.map(a => { const g = ciGlobal[a], z = ciZero[a];
         const gc = cells(K3.map(k => g[k][0]), s => Math.round(s) + " s"), zc = cells(K3.map(k => z[k][0]), s => Math.round(s) + " s");
         K3.forEach((k, j) => { gc[j].t += " (" + Math.round(g[k][1]) + "–" + Math.round(g[k][2]) + ")"; zc[j].t += " (" + Math.round(z[k][1]) + "–" + Math.round(z[k][2]) + ")"; });
-        if (unpackedSizes) [zip, dock].forEach(m => tr.append(el("td", "r num", (m[k] || {})[a] != null ? Math.round(m[k][a]) + " MB" : "")));
         return [ACTIONS[a], ...gc, ...zc]; }), "Median (min–max), seconds", "● fastest of its pipeline.");
     table("table-ci", ["Action", "Maven", "JeKa", "Gradle"], ciActions.map(a => [ACTIONS[a], ...K3.map(k => {
       const z = ciZero[a][k][0], g = ciGlobal[a][k][0]; return { t: Math.round(z - g) + " s (" + Math.round(100 * (z - g) / z) + " %)" }; })]),
@@ -736,29 +790,6 @@ cd benchmark-jeka-maven-gradle
     table("table-agent", ["Step", "Maven", "JeKa", "Gradle", "Lines M / J / G", "Bytes M / J / G"],
       [...agent.map(([, label, val]) => [label, ...cells(K3.map(k => val[k].med), x => fix(x, 2) + " s"),
         { t: K3.map(k => fmtInt(val[k].lines)).join(" / ") }, { t: K3.map(k => bytes(val[k].bytes)).join(" / ") }]),
-    // Smoke tests: one sentence in the method section; failures are named.
-    {
-      const what = { jar: "JAR", native: "native executable", "docker-jvm": "JVM image", "docker-native": "native image" };
-      const parts = [], failures = [];
-      if (L.smoke) {
-        const all = Object.entries(L.smoke).flatMap(([k, m]) => Object.entries(m).map(([a, r]) => [k, a, r]));
-        parts.push("workstation " + all.filter(x => x[2] === "OK").length + " of " + all.length);
-        all.filter(x => x[2] !== "OK").forEach(([k, a]) => failures.push(TOOLS[k].name + " " + (what[a] || a) + " (workstation)"));
-      }
-      Object.entries(CI).forEach(([wf, c]) => {
-        if (!c.checks) return;
-        const all = Object.entries(c.checks).flatMap(([a, m]) => Object.entries(m).map(([k, pt]) => [k, a, pt]));
-        parts.push("CI " + wf.replace("-", " ") + " " + all.reduce((s, x) => s + x[2][0], 0) + " of " + all.reduce((s, x) => s + x[2][1], 0));
-        all.filter(x => x[2][0] < x[2][1]).forEach(([k, a, pt]) => failures.push(TOOLS[k].name + " " + (what[a] || a) + " (CI " + wf.replace("-", " ") + ", " + (pt[1] - pt[0]) + " of " + pt[1] + " jobs)"));
-      });
-      const box = $("smoke-result");
-      if (!parts.length) box.textContent = "Not run in this campaign.";
-      else {
-        box.textContent = "Passed: " + parts.join("; ") + ".";
-        if (failures.length) box.append(" ", el("strong", null, "Not starting: " + failures.join(", ") + ". The build time of these outputs is shown, but the output does not work."));
-      }
-    }
-
        ["whole session", ...cells(K3.map(k => session[k].med), x => fix(x, 2) + " s"),
         { t: K3.map(k => fmtInt(session[k].lines)).join(" / ") }, { t: K3.map(k => bytes(session[k].bytes)).join(" / ") }]],
       "Median of " + sessions.length + " sessions", "● fastest of its step.");

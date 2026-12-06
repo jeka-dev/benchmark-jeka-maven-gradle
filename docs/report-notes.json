@@ -26,7 +26,8 @@
   "JeKa starts fastest in a new sandbox: 30 % faster than Maven, 2.3 times faster than Gradle, which downloads its distribution and starts its daemon first.",
   "Gradle is then fastest in the edit-and-test loop, and skips an unchanged test run entirely (<code>test UP-TO-DATE</code>).",
   "Over a whole session, JeKa takes the least time, as the cold start weighs more than the loop.",
-  "JeKa prints the least on every step. Maven prints one line per downloaded file and forwards the tests' own logs to the console, which Gradle and JeKa do not."
+  "JeKa prints the least on every step. Maven prints one line per downloaded file and forwards the tests' own logs to the console, which Gradle and JeKa do not.",
+  "In a typical test loop (first run, 10 edit-and-test cycles, 5 single-class runs), Maven output amounts to about 255k tokens, more than a 200k context window; JeKa about 2.4k and Gradle about 4.2k. Maven's quiet flag barely helps, as the tests' own Spring logs still reach the console."
  ],
  "sessionVerdict": "thanks to the cold start; Gradle is fastest from the second step on",
  "sizes": "Maven and Gradle produce the same images, as both run the same Spring Boot buildpacks. JeKa builds its images from its own Dockerfiles: 45 % smaller for the JVM image (Alpine JRE base) and 40 % smaller for the native one.",
