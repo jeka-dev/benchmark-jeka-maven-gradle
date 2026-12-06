@@ -22,7 +22,7 @@ no custom optimization), in three contexts, plus an AI-agent scenario:
 | **Local, warm**      | Developer workstations (macOS, Windows)  | Everything warm: dependencies, wrappers, daemon, Docker layers |
 | **CI, global caches**| GitHub Actions, `global-caches.yml`      | Global caches only (`~/.m2`, `~/.jeka/cache`, `~/.gradle/caches`), as a typical pipeline does |
 | **CI, zero cache**   | GitHub Actions, `zero-cache.yml`         | Nothing: caches and Docker images are wiped before each tool   |
-| **Fresh sandbox (AI agents)** | New container per tool, `./bench-agent` | Nothing at start, then whatever the session builds up (daemon, local caches) |
+| **Fresh sandbox (AI agents)** | New container per tool, `./jeka bench: agent` | Nothing at start, then whatever the session builds up (daemon, local caches) |
 
 `build-check.yml`, triggered on every push and PR, only checks that the JAR and JVM Docker builds pass
 with each tool; its timings are not part of the benchmark.
@@ -85,16 +85,29 @@ export PATH=$PATH:$GRAALVM_HOME/bin
 - **JeKa**: `springboot-plugin`, with built-in native and Docker support (no Paketo buildpacks).
 - **Gradle**: `org.springframework.boot` and `native-gradle-plugin`. Native support is disabled with
   `-PdisableNative` for JVM-only actions.
-- **Jib** (Maven and Gradle only): Google's `jib-maven-plugin` and `com.google.cloud.tools.jib` Gradle plugin, with
-  their defaults (base image `eclipse-temurin:25-jre`). Jib builds the JVM image layer by layer from the compiled
-  classes, without buildpacks and without a Dockerfile: the usual faster alternative to Spring Boot's `build-image`.
-  JeKa has no Jib integration; its `docker: build`, which writes a Dockerfile, is its counterpart.
+- **Jib**: Google's `jib-maven-plugin` and `com.google.cloud.tools.jib` Gradle plugin, with their defaults (base image
+  `eclipse-temurin:25-jre`), and JeKa's `jib-plugin` (`dev.jeka:jib-plugin`, released with JeKa), set to the same base
+  image in `jeka.properties` (`@jib.baseImage`; its own default is `eclipse-temurin:25-jre-alpine`). Jib builds the JVM
+  image layer by layer from the compiled classes, without buildpacks and without a Dockerfile: the usual faster
+  alternative to Spring Boot's `build-image` (and, for JeKa, to its `docker: build`, which writes a Dockerfile).
 
 ### Commands
 
 Run from `sample-apps/taskboard/`, which holds the application with its three build files and their wrappers:
-`./mvnw`, `./jeka`, `./gradlew` (Windows: `mvnw.cmd`, `.\jeka.ps1`, `gradlew.bat`). The benchmark scripts
-(`bench-local`, `bench-agent`, `clean-caches`, `smoke-test`, ...) stay at the repository root and run the builds there.
+`./mvnw`, `./jeka`, `./gradlew` (Windows: `mvnw.cmd`, `.\jeka.ps1`, `gradlew.bat`).
+
+The benchmark itself is a set of JeKa tasks of the repository root: the `bench` KBean (`jeka-src/bench/`), run from the
+root with its own `jeka` wrapper (`jeka.properties` there only configures these tasks, not the application). They run
+the builds in `sample-apps/taskboard/`. `./jeka bench: --doc` lists them with their options:
+
+| Task                                    | What it does                                                                      |
+|-----------------------------------------|-----------------------------------------------------------------------------------|
+| `./jeka bench: local`                   | Local warm campaign (macOS, Linux, Windows); `actions=jar,native` runs a subset    |
+| `./jeka bench: agent`                   | Fresh-sandbox (AI agent) scenario; `runs=5` changes the session count             |
+| `./jeka bench: runIds="<a> <b>" report` | Generates `docs/data.json` from the latest results and two CI runs (Windows results are detected) |
+| `./jeka bench: runIds=<id> ciReport`    | Step durations of GitHub Actions runs (median, min, max); `json=true` for JSON    |
+| `./jeka bench: cleanCaches`             | Wipes the tools' global caches and Docker images, for cold measurements ⚠️         |
+| `./jeka bench: kind=jar target=<file> smoke` | Starts a build output once and calls its API (`kind`: `jar`, `exec`, `image`) |
 
 | Action                                   | Maven                                    | JeKa                               | Gradle                                 |
 |------------------------------------------|------------------------------------------|------------------------------------|----------------------------------------|
@@ -103,7 +116,7 @@ Run from `sample-apps/taskboard/`, which holds the application with its three bu
 | Build JAR from scratch (incl. tests)     | `clean package`                          | `project: build`                   | `clean build -PdisableNative`          |
 | Native executable from compiled classes  | `-Pnative native:compile`                | `native: compile`                  | `nativeCompile` (`--rerun-tasks` when warm) |
 | JVM Docker image from scratch            | `clean spring-boot:build-image`          | `--clean test docker: build`       | `clean bootBuildImage -PdisableNative` |
-| JVM Docker image with Jib                | `clean test jib:dockerBuild`             | – (no Jib integration)             | `clean test jibDockerBuild -PdisableNative` |
+| JVM Docker image with Jib                | `clean test jib:dockerBuild`             | `--clean test jib: buildToDocker`  | `clean test jibDockerBuild -PdisableNative` |
 | Native Docker image from scratch         | `clean -Pnative spring-boot:build-image` | `--clean test docker: buildNative` | `clean bootBuildImage`                 |
 
 Notes:
@@ -113,60 +126,70 @@ Notes:
 - The *Gradle (no daemon)* column uses the same commands with `--no-daemon`.
 - The Jib commands name `test` so that, like the other Docker actions, they run the tests (`jib:dockerBuild` and
   `jibDockerBuild` alone only compile). Jib builds a linux/amd64 image unless told otherwise: on an arm64 machine,
-  `./bench-local` adds `-Djib.from.platforms=linux/arm64`, so that all images match the host, as buildpacks and JeKa do.
+  `./jeka bench: local` adds `-Djib.from.platforms=linux/arm64` (JeKa: `jib: platforms=linux/arm64`), so that all
+  images match the host, as buildpacks and JeKa's `docker` do. JeKa's `jib: buildToDocker` compiles but does not test,
+  hence `test` in its command too.
 
 ## 📐 Methodology
 
 - **Warm runs**: each command is run twice in a row; only the **second** time is recorded.
   The first run absorbs one-off costs (wrapper download, dependency fetch, daemon start).
-  On macOS and Linux, `./bench-local` runs the whole local campaign this way and writes the results
-  (`summary.tsv`), image and native binary sizes, environment and logs to `bench-results/<date>/`.
-- **Cold runs**: `./clean-caches` is executed before each single command, which is then recorded as is.
-  ⚠️ This script wipes the global `~/.m2`, `~/.jeka` and `~/.gradle` caches and the Docker build cache.
-- **Timing**: wall-clock time of each command (`./bench-local` on macOS/Linux,
-  `Measure-Command { .\mvnw.cmd ... | Out-Default }` on Windows PowerShell).
+  `./jeka bench: local` runs the whole local campaign this way (macOS, Linux or Windows) and writes the results
+  (`summary.tsv`), image and native binary sizes, environment and logs to `bench-results/local-<date>/`. The JeKa
+  process running the campaign stays idle in the background while it measures the builds.
+- **Cold runs**: `./jeka bench: cleanCaches` is executed before each single command, which is then recorded as is.
+  ⚠️ This task wipes the global `~/.m2`, `~/.jeka` and `~/.gradle` caches and the Docker build cache.
+- **Timing**: wall-clock time of each command, wrapper included (`./jeka bench: local`; the previous Windows results
+  were timed by hand with `Measure-Command { .\mvnw.cmd ... | Out-Default }` in PowerShell).
 - **CI**: GitHub runner speed varies by 25 to 45 % from one run to another. Each benchmark workflow therefore runs
   **3 identical jobs** on 3 runners, and each step is reported as the **median** of the 3 GitHub step durations
-  (`./ci-report <run-id>` prints median, min and max). Tools are compared within the same context, never
+  (`./jeka bench: runIds=<run-id> ciReport` prints median, min and max). Tools are compared within the same context, never
   across runs or contexts.
 - **Environment**: commands are launched from a terminal with no other heavy process running,
   Docker Desktop started, and the same `JAVA_HOME` for every tool.
 - **Order**: for each action, tools run in the order Maven → JeKa → Gradle. No tool may benefit from a Docker image
-  pulled by another one: in cold mode `./clean-caches` removes every base image (Paketo builder/run, lifecycle,
+  pulled by another one: in cold mode `./jeka bench: cleanCaches` removes every base image (Paketo builder/run, lifecycle,
   eclipse-temurin) and the benchmark images in between; in `global-caches` all base images are pulled up front,
   in the prefetch step. Jib does not pull through Docker but into its own cache (`~/.cache/google-cloud-tools-java/jib`
-  on Linux), which Maven and Gradle share: `./clean-caches` wipes it, and the `global-caches` prefetch fills it.
-- **Fresh sandbox (AI agents)**: `./bench-agent` starts one new container per tool (`eclipse-temurin:25-jdk`
-  plus `curl`, `unzip` and `git`), copies the committed sources (`git archive HEAD`) into it, and runs one session:
+  on Linux), which Maven and Gradle share: `cleanCaches` wipes it, and the `global-caches` prefetch fills it.
+  In `zero-cache`, the smoke check after Maven's JAR build runs JeKa (the `bench` tasks), so the caches are wiped once
+  more before JeKa's JAR build, which then starts without a JeKa distribution, like the others.
+- **Fresh sandbox (AI agents)**: `./jeka bench: agent` starts one new container per tool (`eclipse-temurin:25-jdk`
+  plus `curl`, `unzip` and `git`), copies the committed application (`git archive HEAD:sample-apps/taskboard`) into it, and runs one session:
   `test` cold, `test` again unchanged, `test` after adding a private method to `CommentService`, one test class
   (`CommentServiceTest`), and `test` with the quiet flag (`-q` for all three tools). JeKa runs on the container JDK
   (`JEKA_JDK_HOME`), like Maven and Gradle. The whole session is repeated in 3 new containers per tool (tools in
-  rotating order, `-n` changes the count), and each step is reported as the median of the 3 sessions, with min and
+  rotating order, `runs=<n>` changes the count), and each step is reported as the median of the 3 sessions, with min and
   max. Output is counted in lines and bytes (about 4 bytes per LLM token). The host caches are
   never touched. Each tool keeps its defaults, which differ in ways that matter for agents: Maven prints one line per
   downloaded file and forwards the tests' own logs to the console (Gradle and JeKa do not), and Gradle skips a test
   run whose inputs have not changed (`test UP-TO-DATE`).
-- **Report**: `./bench-report --ci <global-caches run> <zero-cache run>` gathers the latest `./bench-local` and
-  `./bench-agent` results, the CI runs and the build files into `docs/data.json`. The published report
+- **Report**: `./jeka bench: runIds="<global-caches run> <zero-cache run>" report` gathers the latest `local` and
+  `agent` results, the CI runs (read with the GitHub CLI, `gh`) and the build files into `docs/data.json`. The published report
   (`docs/index.html`, <https://jeka-dev.github.io/benchmark-jeka-maven-gradle/>) only renders that file and the
   hand-written text of `docs/report-notes.json`, so its layout stays the same from one campaign to the next.
+  Local results measured on Windows (their `env.txt` says so; `local` names them `local-windows-<date>`) fill the
+  report's Windows figures instead: run `report` on the Windows machine itself, since `bench-results/` is not committed.
+  Both workstations must run the same bench (same commit without uncommitted change, same tool versions, same measured
+  actions): `report` leaves out, or refuses, a Windows run that differs, and says why. A new macOS campaign therefore
+  moves the Windows figures to *Previous campaign* until Windows is measured again.
   A new campaign moves the current figures to its *Previous campaign* section.
 - **Gradle native executable**: `nativeCompile` is incremental, so a second warm run is `UP-TO-DATE` and measures
   nothing. Warm local runs therefore use `./gradlew nativeCompile --rerun-tasks`.
 - **Image sizes**: Maven and Gradle tag the JVM and the native image the same way, so each size is read right after
-  its build (`images.tsv` in `./bench-local` results). Three sizes are recorded: *unpacked*, the files in the image
+  its build (`images.tsv` in the `local` results). Three sizes are recorded: *unpacked*, the files in the image
   (`docker export`), which is the figure compared; *compressed*, these files gzipped, an estimate of what a registry
   stores and a pull transfers; and the size *Docker reports*, kept for reference only. That last one depends on the
   image store: with containerd it adds the stored layers to the unpacked files, and buildpacks store their layers
   uncompressed while Dockerfile builds store them compressed, which inflates the gap between tools.
 - **Smoke tests**: a build that produces an app that does not start is not a valid measurement. After each measured
-  build, `./smoke-test` starts the output once (`jar`, `exec` for a native executable, `image` for a Docker image),
+  build, the `smoke` task starts the output once (`jar`, `exec` for a native executable, `image` for a Docker image),
   calls the REST API (`/api/v1/tasks`, whose JSON must be in snake_case) and the GraphQL API, then stops it. It runs
-  outside the timed commands: `./bench-local` records the outcomes in `smoke.tsv`, and the GitHub workflows run it as
-  separate `check` steps, which `./ci-report` does not time. The outcomes are carried into the report (`docs/data.json`):
+  outside the timed commands: `local` records the outcomes in `smoke.tsv`, and the GitHub workflows run it as
+  separate `check` steps, which `ciReport` does not time. The outcomes are carried into the report (`docs/data.json`):
   its method section says how many outputs started, and names any that did not.
-- **Apple Silicon**: native builds must run from an arm64 shell (`./bench-local` re-launches itself with `arch -arm64`
-  when started under Rosetta).
+- **Apple Silicon**: native builds must run as arm64 processes; `./jeka bench: local` launches the builds with
+  `arch -arm64` when its own JVM runs under Rosetta.
 
 ## 🗓️ Run plan
 
@@ -179,15 +202,24 @@ Notes:
    and to 0.11.76 (wrapper scripts included).
 4. ✅ **Smoke test** each tool: `./mvnw clean package`, `./jeka project: build`, `./gradlew clean build -PdisableNative`,
    then one native Docker build per tool. Run the app image once to check it starts.
-5. ✅ **Local, macOS** (Apple M4 Pro, 48 GB): `./bench-local` (Maven, JeKa, Gradle and Gradle `--no-daemon`, warm).
-6. **Local, Windows** (Intel i7-1165G7, 16 GB): same actions, timed with `Measure-Command`.
-7. ✅ **Fresh sandbox**: `./bench-agent` on the macOS workstation (Docker Desktop resources noted with the results).
+5. **Local, macOS** (Apple M4 Pro, 48 GB): `./jeka bench: local` (Maven, JeKa, Gradle and Gradle `--no-daemon`, warm,
+   all actions). Done for the 2026-12-01 campaign; to run again, with Jib, together with Windows.
+6. **Local, Windows** (Intel i7-1165G7, 16 GB): the **same bench** as macOS. Both workstations run `./jeka bench: local`
+   (Windows: `.\jeka.ps1 bench: local`) with all actions (no `actions=`), on the same pushed commit with no uncommitted
+   change, so with the same build files, wrappers and tool versions. `report` checks it: a Windows run that differs
+   (versions, commit, uncommitted changes, an action not measured or a command that failed) is left out of the report,
+   or refused on the Windows machine, with the list of differences. Order: macOS `local`, then `report` there and commit
+   `docs/data.json`; pull it on Windows, run `.\jeka.ps1 bench: local`, then `.\jeka.ps1 bench: report`, which only
+   updates the Windows figures, and commit `docs/data.json` again; clear `pending` in `docs/report-notes.json`.
+   Windows needs Docker Desktop started, `GRAALVM_HOME` unset or on GraalVM 25, and the Visual Studio C++ build tools
+   (for `native-image`).
+7. ✅ **Fresh sandbox**: `./jeka bench: agent` on the macOS workstation (Docker Desktop resources noted with the results).
 8. ✅ **CI**: trigger `zero-cache` once, and `global-caches` once to fill the cache and once more to measure
    (when the build files have not changed since the last run, the cache already exists and one trigger is enough).
-   Read each run with `./ci-report <run-id>`.
-9. **Report**: `./bench-report --ci <global-caches run> <zero-cache run>`, then review the summary and takeaways in
+   Read each run with `./jeka bench: runIds=<run-id> ciReport`.
+9. **Report**: `./jeka bench: runIds="<global-caches run> <zero-cache run>" report`, then review the summary and takeaways in
    `docs/report-notes.json`; preview with `python3 -m http.server -d docs`.
-10. **Jib**: measure the *JVM Docker image with Jib* action (Maven and Gradle), added after the 2026-12-01 campaign:
+10. **Jib**: measure the *JVM Docker image with Jib* action (Maven, JeKa and Gradle), added after the 2026-12-01 campaign:
     in every context except the fresh sandbox, at the next campaign.
 11. ✅ (except Windows) Fill in the tables below (with image sizes and their base image), then rewrite the observations
    from the new figures only.
@@ -206,11 +238,10 @@ Notes:
 | Build JAR from scratch (incl. tests)    | 5.30s  | 5.29s  | 3.89s  | 10.73s             |
 | Native executable from compiled classes | 1m 20s | 1m 15s | 1m 14s | 2m 18s             |
 | JVM Docker image from scratch           | 13.19s | 6.12s  | 8.66s  | 15.09s             |
-| JVM Docker image with Jib               | –      | n/a    | –      | –                  |
+| JVM Docker image with Jib               | –      | –      | –      | –                  |
 | Native Docker image from scratch        | 1m 13s | 1m 2s  | 1m 11s | 1m 21s             |
 
-*JVM Docker image with Jib*: added after this campaign, measured at the next one (– not measured yet;
-n/a: JeKa has no Jib integration).
+*JVM Docker image with Jib*: added after this campaign, measured at the next one (– not measured yet).
 
 Takeaways: with its daemon, Gradle is fastest on short actions (clean, compile, JAR); JeKa and Maven are close
 behind. JeKa is fastest on Docker images: twice as fast as Maven for the JVM image, as it generates a Dockerfile
@@ -244,7 +275,7 @@ actions and much faster for JVM Docker images, as it generates a Dockerfile inst
 | Build JAR from scratch (incl. tests)    | –     | –    | –      | –                  |
 | Native executable from compiled classes | –     | –    | –      | –                  |
 | JVM Docker image from scratch           | –     | –    | –      | –                  |
-| JVM Docker image with Jib               | –     | n/a  | –      | –                  |
+| JVM Docker image with Jib               | –     | –    | –      | –                  |
 | Native Docker image from scratch        | –     | –    | –      | –                  |
 
 <details>
@@ -270,7 +301,7 @@ slower than on macOS, making a native Docker build cheaper than a local native e
 | Build JAR from scratch (incl. tests)    | 11s / 10s / 7s                         | 23s / 18s / 43s                     |
 | Native executable from compiled classes | 5m 31s / 5m 11s / 5m 18s               | 7m 26s / 6m 49s / 7m 22s            |
 | JVM Docker image from scratch           | 24s / 14s / 14s                        | 1m 11s / 20s / 1m 16s               |
-| JVM Docker image with Jib               | – / n/a / –                            | – / n/a / –                         |
+| JVM Docker image with Jib               | – / – / –                              | – / – / –                           |
 | Native Docker image from scratch        | 3m 32s / 3m 17s / 3m 18s               | 5m 36s / 4m 30s / 5m 33s            |
 
 Median of 3 jobs; runs [46548514613](https://github.com/jeka-dev/benchmark-jeka-maven-gradle/actions/runs/46548514613)
@@ -348,6 +379,7 @@ Sizes depend on the image store, so they are compared between tools, not with th
 | Gradle JVM     | 676 MB | paketobuildpacks/ubuntu-resolute-run-tiny |
 | Gradle native  | 327 MB | paketobuildpacks/ubuntu-resolute-run-tiny |
 | Maven Jib      | –      | eclipse-temurin:25-jre                    |
+| JeKa Jib       | –      | eclipse-temurin:25-jre                    |
 | Gradle Jib     | –      | eclipse-temurin:25-jre                    |
 
 Maven and Gradle produce the same images, as both run the same Spring Boot buildpacks. JeKa's images are the

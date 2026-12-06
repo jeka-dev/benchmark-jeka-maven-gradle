@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: sample-apps/taskboard   # the application and its builds; the benchmark scripts are at the root
+        working-directory: sample-apps/taskboard   # the application and its builds; the bench tasks run from the root
     steps:
       - uses: actions/checkout@v4
       - uses: graalvm/setup-graalvm@v1
@@ -30,38 +30,51 @@ jobs:
       - name: Maven build jar
         run: ./mvnw clean package
       - name: Maven check jar
-        run: ../../smoke-test jar target/benchmark-maven-0.0.1-SNAPSHOT.jar
+        working-directory: .
+        run: "./jeka bench: kind=jar target=target/benchmark-maven-0.0.1-SNAPSHOT.jar smoke"
       - name: Jeka build jar
         run: "./jeka project: build --duration"
       - name: Jeka check jar
-        run: ../../smoke-test jar jeka-output/taskboard.jar
+        working-directory: .
+        run: "./jeka bench: kind=jar target=jeka-output/taskboard.jar smoke"
       - name: Gradle build jar
         run: ./gradlew clean build -PdisableNative
       - name: Gradle check jar
-        run: ../../smoke-test jar build/libs/taskboard-0.0.1-SNAPSHOT.jar
+        working-directory: .
+        run: "./jeka bench: kind=jar target=build/libs/taskboard-0.0.1-SNAPSHOT.jar smoke"
 
       - name: Maven JVM Docker
         run: ./mvnw clean spring-boot:build-image
       - name: Maven check JVM image
-        run: ../../smoke-test image benchmark-maven:0.0.1-SNAPSHOT
+        working-directory: .
+        run: "./jeka bench: kind=image target=benchmark-maven:0.0.1-SNAPSHOT smoke"
       - name: Jeka JVM Docker
         run: "./jeka test docker: build --clean --duration"
       - name: Jeka check JVM image
-        run: ../../smoke-test image taskboard:latest
+        working-directory: .
+        run: "./jeka bench: kind=image target=taskboard:latest smoke"
       - name: Gradle JVM Docker
         run: ./gradlew clean bootBuildImage -PdisableNative
       - name: Gradle check JVM image
-        run: ../../smoke-test image taskboard:0.0.1-SNAPSHOT
+        working-directory: .
+        run: "./jeka bench: kind=image target=taskboard:0.0.1-SNAPSHOT smoke"
 
-      # Jib: Maven and Gradle only (JeKa has no Jib integration; its 'docker: build' above uses no buildpacks)
+      # Jib: Maven and Gradle plugins, JeKa's jib plugin (dev.jeka:jib-plugin); all on eclipse-temurin:25-jre
       - name: Maven Jib Docker
         run: ./mvnw clean test jib:dockerBuild
       - name: Maven check Jib image
-        run: ../../smoke-test image benchmark-maven:0.0.1-SNAPSHOT
+        working-directory: .
+        run: "./jeka bench: kind=image target=benchmark-maven:0.0.1-SNAPSHOT smoke"
+      - name: Jeka Jib Docker
+        run: "./jeka --clean test jib: buildToDocker --duration"
+      - name: Jeka check Jib image
+        working-directory: .
+        run: "./jeka bench: kind=image target=taskboard:latest smoke"
       - name: Gradle Jib Docker
         run: ./gradlew clean test jibDockerBuild -PdisableNative
       - name: Gradle check Jib image
-        run: ../../smoke-test image taskboard:0.0.1-SNAPSHOT
+        working-directory: .
+        run: "./jeka bench: kind=image target=taskboard:0.0.1-SNAPSHOT smoke"
 
       - name: Save cache
         uses: actions/cache/save@v4

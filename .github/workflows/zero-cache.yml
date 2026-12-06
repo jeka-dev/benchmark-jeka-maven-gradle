@@ -4,7 +4,7 @@ on:
 jobs:
   build:
     # Three identical jobs on three runners: GitHub runner speed varies by 25-45 %,
-    # so each step is reported as the median of the three jobs (see ./ci-report).
+    # so each step is reported as the median of the three jobs (see ./jeka bench: ciReport).
     strategy:
       fail-fast: false
       matrix:
@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: sample-apps/taskboard   # the application and its builds; the benchmark scripts are at the root
+        working-directory: sample-apps/taskboard   # the application and its builds; the bench tasks run from the root
     steps:
       - uses: actions/checkout@v4
       - uses: graalvm/setup-graalvm@v1
@@ -33,83 +33,120 @@ jobs:
       - name: Maven build jar
         run: ./mvnw clean package
       - name: Maven check jar
-        run: ../../smoke-test jar target/benchmark-maven-0.0.1-SNAPSHOT.jar
+        working-directory: .
+        run: "./jeka bench: kind=jar target=target/benchmark-maven-0.0.1-SNAPSHOT.jar smoke"
+      # The check step above runs JeKa (bench KBean), which downloads the JeKa distribution: wipe it again
+      - name: Clean caches before Jeka build jar
+        working-directory: .
+        run: "./jeka bench: cleanCaches"
       - name: Jeka build jar
         run: "./jeka project: build --duration"
       - name: Jeka check jar
-        run: ../../smoke-test jar jeka-output/taskboard.jar
+        working-directory: .
+        run: "./jeka bench: kind=jar target=jeka-output/taskboard.jar smoke"
       - name: Gradle build jar
         run: ./gradlew clean build -PdisableNative
       - name: Gradle check jar
-        run: ../../smoke-test jar build/libs/taskboard-0.0.1-SNAPSHOT.jar
+        working-directory: .
+        run: "./jeka bench: kind=jar target=build/libs/taskboard-0.0.1-SNAPSHOT.jar smoke"
 
       - name: Clean caches before Maven JVM Docker
-        run: ../../clean-caches
+        working-directory: .
+        run: "./jeka bench: cleanCaches"
       - name: Maven JVM Docker
         run: ./mvnw clean spring-boot:build-image
       - name: Maven check JVM image
-        run: ../../smoke-test image benchmark-maven:0.0.1-SNAPSHOT
+        working-directory: .
+        run: "./jeka bench: kind=image target=benchmark-maven:0.0.1-SNAPSHOT smoke"
       - name: Clean caches before Jeka JVM Docker
-        run: ../../clean-caches
+        working-directory: .
+        run: "./jeka bench: cleanCaches"
       - name: Jeka JVM Docker
         run: "./jeka test docker: build --clean --duration"
       - name: Jeka check JVM image
-        run: ../../smoke-test image taskboard:latest
+        working-directory: .
+        run: "./jeka bench: kind=image target=taskboard:latest smoke"
       - name: Clean caches before Gradle JVM Docker
-        run: ../../clean-caches
+        working-directory: .
+        run: "./jeka bench: cleanCaches"
       - name: Gradle JVM Docker
         run: ./gradlew clean bootBuildImage -PdisableNative
       - name: Gradle check JVM image
-        run: ../../smoke-test image taskboard:0.0.1-SNAPSHOT
+        working-directory: .
+        run: "./jeka bench: kind=image target=taskboard:0.0.1-SNAPSHOT smoke"
 
-      # Jib: Maven and Gradle only (JeKa has no Jib integration; its 'docker: build' above uses no buildpacks)
+      # Jib: Maven and Gradle plugins, JeKa's jib plugin (dev.jeka:jib-plugin); all on eclipse-temurin:25-jre
       - name: Clean caches before Maven Jib Docker
-        run: ../../clean-caches
+        working-directory: .
+        run: "./jeka bench: cleanCaches"
       - name: Maven Jib Docker
         run: ./mvnw clean test jib:dockerBuild
       - name: Maven check Jib image
-        run: ../../smoke-test image benchmark-maven:0.0.1-SNAPSHOT
+        working-directory: .
+        run: "./jeka bench: kind=image target=benchmark-maven:0.0.1-SNAPSHOT smoke"
+      - name: Clean caches before Jeka Jib Docker
+        working-directory: .
+        run: "./jeka bench: cleanCaches"
+      - name: Jeka Jib Docker
+        run: "./jeka --clean test jib: buildToDocker --duration"
+      - name: Jeka check Jib image
+        working-directory: .
+        run: "./jeka bench: kind=image target=taskboard:latest smoke"
       - name: Clean caches before Gradle Jib Docker
-        run: ../../clean-caches
+        working-directory: .
+        run: "./jeka bench: cleanCaches"
       - name: Gradle Jib Docker
         run: ./gradlew clean test jibDockerBuild -PdisableNative
       - name: Gradle check Jib image
-        run: ../../smoke-test image taskboard:0.0.1-SNAPSHOT
+        working-directory: .
+        run: "./jeka bench: kind=image target=taskboard:0.0.1-SNAPSHOT smoke"
 
       - name: Clean caches before Maven native Docker
-        run: ../../clean-caches
+        working-directory: .
+        run: "./jeka bench: cleanCaches"
       - name: Maven native Docker
         run: ./mvnw clean -Pnative spring-boot:build-image
       - name: Maven check native image
-        run: ../../smoke-test image benchmark-maven:0.0.1-SNAPSHOT
+        working-directory: .
+        run: "./jeka bench: kind=image target=benchmark-maven:0.0.1-SNAPSHOT smoke"
       - name: Clean caches before Jeka native Docker
-        run: ../../clean-caches
+        working-directory: .
+        run: "./jeka bench: cleanCaches"
       - name: Jeka native Docker
         run: "./jeka test docker: buildNative --clean --duration"
       - name: Jeka check native image
-        run: ../../smoke-test image native-taskboard:latest
+        working-directory: .
+        run: "./jeka bench: kind=image target=native-taskboard:latest smoke"
       - name: Clean caches before Gradle native Docker
-        run: ../../clean-caches
+        working-directory: .
+        run: "./jeka bench: cleanCaches"
       - name: Gradle native Docker
         run: ./gradlew clean bootBuildImage
       - name: Gradle check native image
-        run: ../../smoke-test image taskboard:0.0.1-SNAPSHOT
+        working-directory: .
+        run: "./jeka bench: kind=image target=taskboard:0.0.1-SNAPSHOT smoke"
 
       - name: Clean caches before Maven native exec
-        run: ../../clean-caches
+        working-directory: .
+        run: "./jeka bench: cleanCaches"
       - name: Maven native exec
         run: ./mvnw -Pnative native:compile
       - name: Maven check native binary
-        run: ../../smoke-test exec target/benchmark-maven
+        working-directory: .
+        run: "./jeka bench: kind=exec target=target/benchmark-maven smoke"
       - name: Clean caches before Jeka native exec
-        run: ../../clean-caches
+        working-directory: .
+        run: "./jeka bench: cleanCaches"
       - name: Jeka native exec
         run: "./jeka native: compile --duration"
       - name: Jeka check native binary
-        run: ../../smoke-test exec jeka-output/taskboard
+        working-directory: .
+        run: "./jeka bench: kind=exec target=jeka-output/taskboard smoke"
       - name: Clean caches before Gradle native exec
-        run: ../../clean-caches
+        working-directory: .
+        run: "./jeka bench: cleanCaches"
       - name: Gradle native exec
         run: ./gradlew nativeCompile
       - name: Gradle check native binary
-        run: ../../smoke-test exec build/native/nativeCompile/taskboard
+        working-directory: .
+        run: "./jeka bench: kind=exec target=build/native/nativeCompile/taskboard smoke"
