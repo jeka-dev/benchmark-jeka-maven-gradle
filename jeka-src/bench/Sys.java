@@ -46,7 +46,7 @@ final class Sys {
             pb.directory(dir.toFile());
         }
         if (env != null) {
-            pb.environment().putAll(env);
+            setEnv(pb, env);
         }
         try {
             Process process = pb.start();
@@ -61,6 +61,19 @@ final class Sys {
         }
     }
 
+    /**
+     * Sets variables in the environment of a process. Java keeps Windows variable names case-sensitive, so a 'Path'
+     * set here would not replace the inherited 'PATH' (Git Bash): the child would get both and Windows would use the
+     * first one. A variable set here therefore first removes the ones that differ only by case.
+     */
+    static void setEnv(ProcessBuilder pb, Map<String, String> env) {
+        Map<String, String> target = pb.environment();
+        if (WINDOWS) {
+            env.keySet().forEach(name -> target.keySet().removeIf(k -> k.equalsIgnoreCase(name)));
+        }
+        target.putAll(env);
+    }
+
     static Result capture(Path dir, String... command) {
         return capture(dir, null, Arrays.asList(command));
     }
@@ -73,7 +86,7 @@ final class Sys {
                 .redirectOutput(log.toFile())
                 .redirectInput(ProcessBuilder.Redirect.INHERIT);
         if (env != null) {
-            pb.environment().putAll(env);
+            setEnv(pb, env);
         }
         try {
             return pb.start().waitFor();

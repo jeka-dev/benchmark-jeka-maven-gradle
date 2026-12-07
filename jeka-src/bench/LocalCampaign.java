@@ -68,16 +68,31 @@ final class LocalCampaign {
             throw new IllegalStateException("GraalVM not found in " + graal
                     + " (run the application's jeka wrapper once, or set GRAALVM_HOME)");
         }
+        // On Windows, native-image needs the MSVC toolchain (cl.exe, link.exe, INCLUDE, LIB): the environment of an
+        // "x64 Native Tools" prompt, given to the builds of all three tools.
+        Map<String, String> msvc = Sys.WINDOWS ? msvcEnvironment() : Map.of();
+        // Windows variable names ignore case ('Path' from Explorer, 'PATH' from Git Bash): one PATH entry only.
+        String msvcPath = msvc.entrySet().stream().filter(e -> e.getKey().equalsIgnoreCase("PATH"))
+                .map(Map.Entry::getValue).findFirst().orElse(null);
+        msvc.forEach((k, v) -> {
+            if (!k.equalsIgnoreCase("PATH")) {
+                env.put(k, v);
+            }
+        });
         env.put("JAVA_HOME", graal.toString());
         env.put("GRAALVM_HOME", graal.toString());
         String pathVar = Sys.WINDOWS ? "Path" : "PATH";
-        env.put(pathVar, graal.resolve("bin") + java.io.File.pathSeparator + System.getenv().getOrDefault(pathVar,
-                System.getenv().getOrDefault("PATH", "")));
+        String basePath = msvcPath != null ? msvcPath
+                : System.getenv().entrySet().stream().filter(e -> e.getKey().equalsIgnoreCase("PATH"))
+                        .map(Map.Entry::getValue).findFirst().orElse("");
+        env.put(pathVar, graal.resolve("bin") + java.io.File.pathSeparator + basePath);
 
         Sys.write(results, "action\ttool\trun\tseconds\texit\n");
         Sys.write(out.resolve("images.tsv"), "action\ttool\timage\tsize\tunpacked\tcompressed\n");
         Sys.write(out.resolve("smoke.tsv"), "action\ttool\ttarget\tresult\n");
-        String envText = envText(graal);
+        // The compiler the native builds will find, as they see the environment (none: they fail with 'cl.exe not found')
+        String envText = envText(graal) + (Sys.WINDOWS ? "msvc: " + msvc.getOrDefault("VCToolsVersion", "none") + ", cl: "
+                + capture(List.of("cmd.exe", "/c", "where", "cl.exe")).firstLine() + "\n" : "");
         Sys.write(out.resolve("env.txt"), envText);
         System.out.print(envText);
 
@@ -306,6 +321,45 @@ final class LocalCampaign {
 
     private Sys.Result capture(List<String> command) {
         return Sys.capture(appDir, env, command);
+    }
+
+    /**
+     * The environment set by vcvars64.bat of the latest Visual Studio (or Build Tools) with the C++ x64 tools, found
+     * with vswhere. Empty, with a warning, when there is none: the native builds then fail ("cl.exe not found").
+     */
+    private Map<String, String> msvcEnvironment() {
+        String programFiles = System.getenv().getOrDefault("ProgramFiles(x86)", "C:\\Program Files (x86)");
+        Path vswhere = Path.of(programFiles, "Microsoft Visual Studio", "Installer", "vswhere.exe");
+        Sys.Result where = Files.exists(vswhere) ? Sys.capture(null, Map.of(), List.of(vswhere.toString(), "-latest",
+                "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+                "-property", "installationPath")) : new Sys.Result(127, "");
+        Path vcvars = where.ok() && !where.firstLine().isBlank()
+                ? Path.of(where.firstLine().trim(), "VC", "Auxiliary", "Build", "vcvars64.bat") : null;
+        if (vcvars == null || !Files.exists(vcvars)) {
+            System.err.println("warning: no Visual Studio C++ x64 tools found (vswhere): the native builds will fail. "
+                    + "Install the 'Desktop development with C++' workload, or Build Tools for Visual Studio.");
+            return Map.of();
+        }
+        // A script file avoids cmd's quoting rules: run vcvars64.bat, then print the resulting environment.
+        Path script = out.resolve("msvc-env.cmd");
+        Sys.write(script, "@call \"" + vcvars + "\" >nul\r\n@set\r\n");
+        Sys.Result set = Sys.capture(null, Map.of(), List.of("cmd.exe", "/c", script.toString()));
+        try {
+            Files.deleteIfExists(script);
+        } catch (java.io.IOException e) {
+            // left in the results folder: harmless
+        }
+        Map<String, String> result = new LinkedHashMap<>();
+        set.out().lines().forEach(line -> {
+            int eq = line.indexOf('=');
+            if (eq > 0) {
+                result.put(line.substring(0, eq), line.substring(eq + 1));
+            }
+        });
+        if (!set.ok() || !result.containsKey("VCToolsVersion")) {
+            System.err.println("warning: " + vcvars + " did not set up MSVC: the native builds may fail.");
+        }
+        return result;
     }
 
     /** env.txt: machine, OS, Docker, tool versions and commit, in the 'key: value' lines Report reads. */
