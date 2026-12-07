@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?><project version="4">
     <component name="ProjectModuleManager">
         <modules>
-            <module filepath="$PROJECT_DIR$/samples\taskboard\.idea\taskboard.iml" fileurl="file://$PROJECT_DIR$/samples\taskboard\.idea\taskboard.iml"/>
+            <module filepath="$PROJECT_DIR$/sample-apps/taskboard/.idea/taskboard.iml" fileurl="file://$PROJECT_DIR$/sample-apps/taskboard/.idea/taskboard.iml"/>
+            <module filepath="$PROJECT_DIR$/.idea/benchmark-jeka-maven-gradle.iml" fileurl="file://$PROJECT_DIR$/.idea/benchmark-jeka-maven-gradle.iml"/>
         </modules>
     </component>
 </project>
