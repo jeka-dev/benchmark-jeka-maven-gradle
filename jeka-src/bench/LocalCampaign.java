@@ -23,7 +23,8 @@ import java.util.zip.GZIPOutputStream;
  * Local warm benchmark: each command runs twice in a row, only the second duration is reported.
  * After each measured build, the JAR, native executable or image is smoke tested once (not timed).
  * Output: results.tsv (all runs), summary.tsv (2nd runs), images.tsv (image sizes per tool: as reported by Docker,
- * unpacked, compressed), smoke.tsv (smoke test of each build output), native-binaries.tsv, env.txt, logs/.
+ * unpacked, compressed), smoke.tsv (smoke test of each build output), resources.tsv (CPU and memory of each run, see
+ * Resources), native-binaries.tsv, env.txt, logs/.
  */
 final class LocalCampaign {
 
@@ -36,12 +37,14 @@ final class LocalCampaign {
     private final Set<String> actions;
     private final Map<String, String> env = new LinkedHashMap<>();
     private final Path results;
+    private final Path resources;
 
     LocalCampaign(Path appDir, Path out, Set<String> actions) {
         this.appDir = appDir;
         this.out = out;
         this.actions = actions;
         this.results = out.resolve("results.tsv");
+        this.resources = out.resolve("resources.tsv");
     }
 
     /** Parses the 'actions' option: comma or space separated, empty for all. */
@@ -88,6 +91,7 @@ final class LocalCampaign {
         env.put(pathVar, graal.resolve("bin") + java.io.File.pathSeparator + basePath);
 
         Sys.write(results, "action\ttool\trun\tseconds\texit\n");
+        Sys.write(resources, "action\ttool\trun\tcpu_seconds\tpeak_mb\n");
         Sys.write(out.resolve("images.tsv"), "action\ttool\timage\tsize\tunpacked\tcompressed\n");
         Sys.write(out.resolve("smoke.tsv"), "action\ttool\ttarget\tresult\n");
         // The compiler the native builds will find, as they see the environment (none: they fail with 'cl.exe not found')
@@ -179,7 +183,7 @@ final class LocalCampaign {
             image("docker-native", "gradle", "taskboard:0.0.1-SNAPSHOT");
             measure("docker-native", "gradle-nodaemon", noDaemon("clean", "bootBuildImage"));
         }
-        capture(wrapper("gradlew", "--stop"));
+        gradleDaemonMemory();
 
         summary();
         List<String> failed = Sys.read(out.resolve("smoke.tsv")).lines().filter(l -> l.endsWith("\tFAILED")).toList();
@@ -198,12 +202,32 @@ final class LocalCampaign {
     private void measure(String action, String tool, List<String> command) {
         for (int i = 1; i <= 2; i++) {
             Path log = out.resolve("logs").resolve(action + "_" + tool + "_" + i + ".log");
+            Resources.Meter meter = new Resources.Meter();   // idle level for 2 s, before the timed command
             long start = System.nanoTime();
             int code = Sys.runToLog(appDir, env, command, log);
-            String secs = String.format(Locale.ROOT, "%.2f", (System.nanoTime() - start) / 1e9);
+            double seconds = (System.nanoTime() - start) / 1e9;
+            Resources.Usage usage = meter.stop(seconds);
+            String secs = String.format(Locale.ROOT, "%.2f", seconds);
             Sys.append(results, action + "\t" + tool + "\t" + i + "\t" + secs + "\t" + code + "\n");
-            System.out.println(Sys.time() + " " + action + " " + tool + " run" + i + " " + secs + "s exit=" + code);
+            Sys.append(resources, String.format(Locale.ROOT, "%s\t%s\t%d\t%.1f\t%.0f\n", action, tool, i,
+                    usage.cpuSeconds(), usage.peakMb()));
+            System.out.println(Sys.time() + " " + action + " " + tool + " run" + i + " " + secs + "s exit=" + code
+                    + String.format(Locale.ROOT, " cpu=%.1fs mem=+%.0fMB", usage.cpuSeconds(), usage.peakMb()));
         }
+    }
+
+    /**
+     * The memory the resident Gradle daemon holds, which the runs do not count (it is in use before each of them):
+     * what stopping it frees. Recorded in resources.tsv as action 'daemon', run 0, with no CPU figure.
+     */
+    private void gradleDaemonMemory() {
+        Resources.sleep(3000);
+        double before = Resources.usedMb();
+        capture(wrapper("gradlew", "--stop"));
+        Resources.sleep(5000);
+        double freed = Math.max(0, before - Resources.usedMb());
+        Sys.append(resources, String.format(Locale.ROOT, "daemon\tgradle\t0\t\t%.0f\n", freed));
+        System.out.println(String.format(Locale.ROOT, "Gradle daemon: %.0f MB freed when stopped", freed));
     }
 
     /** Starts the build output once and calls its API (see Smoke). Runs after the timed commands, never inside. */
@@ -390,6 +414,7 @@ final class LocalCampaign {
                 sb.append("cpu: ").append(cpu).append(", mem: ").append(memGb).append(" GB\n");
             }
         }
+        sb.append("cores: ").append(Resources.CORES).append('\n');
         sb.append("docker: ").append(Sys.capture(null, "docker", "info", "--format",
                 "{{.ServerVersion}} cpus={{.NCPU}} mem={{.MemTotal}}").firstLine()).append('\n');
         Sys.capture(null, graal.resolve("bin").resolve(Sys.WINDOWS ? "java.exe" : "java").toString(), "-version")

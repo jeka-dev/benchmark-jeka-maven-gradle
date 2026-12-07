@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -338,6 +339,25 @@ final class Report {
         if (!failed.isEmpty()) {
             warn(label + failed.size() + " local command(s) failed, e.g. " + failed.get(0));
         }
+        // CPU (core-seconds) and peak memory (MB) of each run, both machine-wide above the idle level (see
+        // Resources), in 'cpu' and 'memory' of the runs; the memory the resident Gradle daemon frees when stopped.
+        // Folders measured before resources.tsv have neither.
+        Double gradleDaemonMb = null;
+        if (Files.exists(folder.resolve("resources.tsv"))) {
+            Map<String, Map<String, Object>> byKey = new HashMap<>();
+            runs.forEach(o -> { Map<String, Object> r = Json.obj(o); byKey.put(r.get("action") + "|" + r.get("tool") + "|" + r.get("run"), r); });
+            for (Map<String, String> r : tsv(folder.resolve("resources.tsv"))) {
+                if ("daemon".equals(r.get("action"))) {
+                    gradleDaemonMb = Double.parseDouble(r.get("peak_mb"));
+                    continue;
+                }
+                Map<String, Object> run = byKey.get(r.get("action") + "|" + TOOLS.get(r.get("tool")) + "|" + r.get("run"));
+                if (run != null) {
+                    run.put("cpu", Double.parseDouble(r.get("cpu_seconds")));
+                    run.put("memory", Double.parseDouble(r.get("peak_mb")));
+                }
+            }
+        }
         // smoke: {tool: {action: "OK" | "FAILED"}}, the outcome of the smoke test on each build output (null: not run).
         Map<String, Object> smoke = null;
         if (Files.exists(folder.resolve("smoke.tsv"))) {
@@ -399,6 +419,8 @@ final class Report {
         result.put("machine", emptyToNull(env.kv().getOrDefault("cpu", "").replace("mem: ", "")
                 .replaceAll("\\((R|TM)\\)", "").replaceAll("\\s*@\\s*[\\d.]+\\s*GHz", "").replaceAll(" {2,}", " ")));
         result.put("os", env.kv().get("os"));
+        result.put("cores", env.kv().containsKey("cores") ? Long.parseLong(env.kv().get("cores").trim()) : null);
+        result.put("gradleDaemonMb", gradleDaemonMb);
         result.put("docker", group("^(\\d\\S*)", env.kv().getOrDefault("docker", "")));   // none when Docker was not running
         result.put("java", group("\"([^\"]+)\"", java));
         result.put("jdk", runtime.contains("GraalVM") ? "Oracle GraalVM" : emptyToNull(runtime.split(" Runtime")[0]));

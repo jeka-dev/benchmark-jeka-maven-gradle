@@ -97,6 +97,8 @@ section + section { border-top: 1px solid var(--rule); margin-top: 40px; }
 
 /* Tables */
 .table-wrap { overflow-x: auto; display: grid; gap: 8px; }
+.resources { overflow-x: auto; display: grid; gap: 12px; }
+.resources[hidden] { display: none; }
 table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
 caption { text-align: left; padding-bottom: 6px; }
 th, td { text-align: left; padding: 8px 14px 8px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
@@ -318,6 +320,7 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
   <h3 id="title-local" hidden></h3>
   <div class="multiples" id="chart-local"></div>
   <p class="note" id="note-local"></p>
+  <div class="resources" id="res-local" hidden></div>
   <div class="takeaways" data-notes="local"></div>
   <details>
     <summary>Table view, first and second runs</summary>
@@ -328,6 +331,7 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
     <h3 id="title-windows">Windows workstation</h3>
     <div class="multiples" id="chart-windows"></div>
     <p class="note" id="note-windows"></p>
+    <div class="resources" id="res-windows" hidden></div>
     <div class="takeaways" data-notes="windows"></div>
     <details>
       <summary>Table view, first and second runs</summary>
@@ -827,6 +831,30 @@ cd benchmark-jeka-maven-gradle
       null, "● fastest second run. First runs, in grey, are for reference only.");
     localTable("table-local", local, localActions, localTools);
     if (W) localTable("table-windows", win, winView.actions, winView.tools);
+
+    // CPU and memory of the second runs, machine-wide above the idle level (bench: local since resources.tsv)
+    function resources(Ld, id, actions, tools) {
+      const runs = Ld.runs.filter(r => r.run === 2 && r.cpu != null);
+      if (!runs.length) return;
+      const get = (a, k) => runs.find(r => r.action === a && r.tool === k);
+      const host = $("res-" + id), rows = actions.filter(a => tools.some(k => get(a, k)));
+      host.hidden = false;
+      host.append(el("h3", null, "CPU and memory"));
+      const gb = mb => mb >= 1000 ? fix(mb / 1024, 1) + " GB" : Math.round(mb) + " MB";
+      const name = k => TOOLS[k].name.replace("Gradle (no daemon)", "No daemon");
+      table(host, ["Action", ...tools.map(name)], rows.map(a => [ACTIONS[a], ...cells(tools.map(k => get(a, k) ? get(a, k).cpu : null),
+        x => fix(x, x < 10 ? 1 : 0) + " s")]).map((row, i) => { const a = rows[i];
+        tools.forEach((k, j) => { const r = get(a, k); if (r && r.seconds > 0) row[j + 1].t += " · " + fix(r.cpu / r.seconds, 1) + " cores"; });
+        return row; }), "CPU time of the second run, core-seconds · average cores busy");
+      table(host, ["Action", ...tools.map(name)], rows.map(a => [ACTIONS[a], ...cells(tools.map(k => get(a, k) ? get(a, k).memory : null), gb)]),
+        "Peak memory of the second run, above the memory in use before it",
+        "● lowest. Measured machine-wide every half second" + (Ld.cores ? " on " + Ld.cores + " logical cores" : "") +
+        ", so the Gradle daemon, forked test JVMs, native-image and the Docker VM count; what the machine used just before the command is subtracted." +
+        (Ld.gradleDaemonMb != null ? " Memory held before the command is not counted: the resident Gradle daemon freed " + gb(Ld.gradleDaemonMb) +
+          " when stopped at the end of the campaign." : ""));
+    }
+    resources(L, "local", localActions, localTools);
+    if (W) resources(W, "windows", winView.actions, winView.tools);
     const ciActions = CI_ORDER.filter(a => ciGlobal[a] && ciZero[a]);
     table("table-ci", ["Action", "Global · Maven", "Global · JeKa", "Global · Gradle", "Zero · Maven", "Zero · JeKa", "Zero · Gradle"],
       ciActions.map(a => { const g = ciGlobal[a], z = ciZero[a];

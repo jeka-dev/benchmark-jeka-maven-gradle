@@ -188,6 +188,13 @@ Notes:
   outside the timed commands: `local` records the outcomes in `smoke.tsv`, and the GitHub workflows run it as
   separate `check` steps, which `ciReport` does not time. The outcomes are carried into the report (`docs/data.json`):
   its method section says how many outputs started, and names any that did not.
+- **CPU and memory** (workstation runs, `resources.tsv`): `local` samples the whole machine every half second during
+  each timed command, from its own JVM, so the Gradle daemon, forked test JVMs, native-image and the Docker VM count.
+  CPU is in core-seconds (the machine's CPU load integrated over the command); memory is the peak in use (total minus
+  available, or Activity Monitor's *Memory Used* on macOS, so file caches do not count). Both are above the level
+  measured during the 2 seconds before the command (untimed), so other applications are mostly left out, and so is
+  memory held before it: the resident Gradle daemon is measured once, as what stopping it at the end frees. They are
+  machine-wide figures: close other applications for a clean run. Results measured before this have none.
 - **Apple Silicon**: native builds must run as arm64 processes; `./jeka bench: local` launches the builds with
   `arch -arm64` when its own JVM runs under Rosetta.
 

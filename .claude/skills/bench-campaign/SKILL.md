@@ -77,7 +77,8 @@ existing results. Say in one line what you will run, then start.
 (about 25 min).
 Check every `exit` is 0 in `results.tsv`, every line of `smoke.tsv` is `OK` (a build whose app does not start is not
 a valid measurement: say so, don't publish its figure as is), and that Gradle native warm runs used `--rerun-tasks` (otherwise the second
-run measures nothing).
+run measures nothing). `resources.tsv` holds the CPU and peak memory of each run: machine-wide figures, so close
+other applications before the run, and treat outliers (another program started meanwhile) as noise.
 
 ## 5. Fresh-sandbox run
 
