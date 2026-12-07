@@ -63,13 +63,14 @@ final class LocalCampaign {
 
     void run() {
         Sys.mkdirs(out.resolve("logs"));
-        // All three tools build on the same GraalVM, which JeKa provisions (or GRAALVM_HOME).
+        // All three tools build on the same GraalVM: GRAALVM_HOME, else the one JeKa provisions for these bench tasks
+        // (root jeka.properties). The application pins no JDK distribution: each tool gets this one from the environment.
         String graalHome = System.getenv("GRAALVM_HOME");
         Path graal = graalHome != null ? Path.of(graalHome)
                 : Path.of(System.getProperty("user.home"), ".jeka", "cache", "jdks", "graalvm-25");
         if (!Files.exists(graal.resolve("bin").resolve(Sys.WINDOWS ? "native-image.cmd" : "native-image"))) {
             throw new IllegalStateException("GraalVM not found in " + graal
-                    + " (run the application's jeka wrapper once, or set GRAALVM_HOME)");
+                    + " (run ./jeka once at the repository root, or set GRAALVM_HOME)");
         }
         // On Windows, native-image needs the MSVC toolchain (cl.exe, link.exe, INCLUDE, LIB): the environment of an
         // "x64 Native Tools" prompt, given to the builds of all three tools.
@@ -84,6 +85,7 @@ final class LocalCampaign {
         });
         env.put("JAVA_HOME", graal.toString());
         env.put("GRAALVM_HOME", graal.toString());
+        env.put("JEKA_JDK_HOME", graal.toString());
         String pathVar = Sys.WINDOWS ? "Path" : "PATH";
         String basePath = msvcPath != null ? msvcPath
                 : System.getenv().entrySet().stream().filter(e -> e.getKey().equalsIgnoreCase("PATH"))

@@ -68,14 +68,17 @@ validation, in-memory repository, service, REST and GraphQL controllers.
 | Gradle      | 8.12            | 9.9.3          |
 | Spring Boot | 3.4.1           | 4.2.0          |
 
-All three tools build on the same GraalVM 25 JDK. Locally, JeKa provisions it and Maven and Gradle are pointed
-at the same installation (below). On CI, `graalvm/setup-graalvm` installs a pinned GraalVM (25.0.4) and
-`JEKA_JDK_HOME` makes JeKa run on it too, instead of downloading its own. The exact GraalVM version and the CPU
+All three tools build on the same GraalVM 25 JDK, given to each by the environment: the application's build
+files pin no JDK distribution. Locally, the bench tasks' JeKa (root `jeka.properties`) provisions it, and
+`bench: local` points the three tools at it (`JAVA_HOME`/`GRAALVM_HOME` for Maven and Gradle, `JEKA_JDK_HOME` for
+JeKa; below). On CI, `graalvm/setup-graalvm` installs a pinned GraalVM (25.0.4) and `JEKA_JDK_HOME` makes JeKa
+run on it too, instead of downloading its own. The exact GraalVM version and the CPU
 architecture differ between local runs and CI, so the two are never compared with each other.
 
 ```shell
 export JAVA_HOME=~/.jeka/cache/jdks/graalvm-25
 export GRAALVM_HOME=~/.jeka/cache/jdks/graalvm-25
+export JEKA_JDK_HOME=~/.jeka/cache/jdks/graalvm-25
 export PATH=$PATH:$GRAALVM_HOME/bin
 ```
 
@@ -409,8 +412,7 @@ smallest: 45 % smaller for the JVM image (Alpine JRE base) and 40 % smaller for 
 
 ## ⚙️ Build configuration
 
-The configuration needed by each tool to perform all the actions above.
-Dependencies are declared in `pom.xml`, `build.gradle` and `jeka.project.deps` respectively, all in `sample-apps/taskboard/`.
+The complete build files of each tool, as they are in `sample-apps/taskboard/` (wrappers aside).
 
 ### Maven `pom.xml`
 ```xml
@@ -430,7 +432,28 @@ Dependencies are declared in `pom.xml`, `build.gradle` and `jeka.project.deps` r
     <groupId>org.github.djeang</groupId>
     <artifactId>benchmark-maven</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-   
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-graphql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>3.2.1</version>
+        </dependency>
+    </dependencies>
+
     <build>
         <plugins>
             <plugin>
@@ -463,12 +486,27 @@ Dependencies are declared in `pom.xml`, `build.gradle` and `jeka.project.deps` r
 ```properties
 jeka.version=0.11.77
 jeka.java.version=25
-jeka.java.distrib=graalvm
 
 jeka.kbean.default=project
 
-jeka.classpath=dev.jeka:springboot-plugin
-@springboot=
+jeka.classpath=dev.jeka:springboot-plugin dev.jeka:jib-plugin
+@springboot=on
+# Jib (JVM Docker image with Jib): same base image as the Maven and Gradle Jib plugins' default
+@jib.baseImage=eclipse-temurin:25-jre
+```
+
+### JeKa `jeka.project.deps`
+```properties
+[version]
+org.springframework.boot:spring-boot-dependencies:4.2.0@pom
+
+[compile]
+org.springframework.boot:spring-boot-starter-webmvc
+org.springframework.boot:spring-boot-starter-graphql
+org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1
+
+[test]
+org.springframework.boot:spring-boot-starter-test
 ```
 
 ### Gradle `build.gradle`
@@ -492,7 +530,7 @@ apply plugin: 'io.spring.dependency-management'
 if (!project.hasProperty('disableNative')) {
     apply plugin: 'org.graalvm.buildtools.native'
 }
-
+    
 group = 'org.github.djeang'
 version = '0.0.1-SNAPSHOT'
 
@@ -508,6 +546,15 @@ test {
 
 repositories {
     mavenCentral()
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    implementation 'org.springframework.boot:spring-boot-starter-graphql'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.junit.jupiter:junit-jupiter'
 }
 ```
 

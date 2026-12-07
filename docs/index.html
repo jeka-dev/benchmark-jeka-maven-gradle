@@ -439,8 +439,8 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
     <div>
       <h3>Fairness</h3>
       <ul class="plain">
-        <li>All tools build on the same GraalVM<span id="java-fair"></span> JDK. Locally, JeKa provisions it and Maven and Gradle use the same
-          installation; in CI, <code>JEKA_JDK_HOME</code> makes JeKa use the runner's GraalVM.</li>
+        <li>All tools build on the same GraalVM<span id="java-fair"></span> JDK. The environment gives it to each tool (<code>JAVA_HOME</code>,
+          <code>JEKA_JDK_HOME</code>): locally the one the bench tasks' JeKa provisions, in CI the runner's.</li>
         <li>JeKa uses its native dependency engine (the default since 0.11.75), which resolves as Maven does, without Ivy.</li>
         <li>Warm Gradle native builds need <code>--rerun-tasks</code>, otherwise the second run is up to date and measures nothing.</li>
         <li>No tool benefits from an image pulled by another: base images are wiped (zero cache) or pulled up front (global caches),
