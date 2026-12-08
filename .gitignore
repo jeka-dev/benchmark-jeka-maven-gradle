@@ -8,3 +8,4 @@ build/
 bench-results/
 /jeka-output
 /.jeka-work
+sample-apps/taskboard/src/main/resources/bench-stamp.txt

@@ -177,13 +177,20 @@ final class LocalCampaign {
                     platform));
         }
         if (actions.contains("docker-native")) {
-            measure("docker-native", "maven", wrapper("mvnw", "clean", "-Pnative", "spring-boot:build-image"));
-            image("docker-native", "maven", "benchmark-maven:0.0.1-SNAPSHOT");
-            measure("docker-native", "jeka", wrapper("jeka", "--clean", "test", "docker:", "buildNative"));
-            image("docker-native", "jeka", "native-taskboard:latest");
-            measure("docker-native", "gradle", wrapper("gradlew", "clean", "bootBuildImage"));
-            image("docker-native", "gradle", "taskboard:0.0.1-SNAPSHOT");
-            measure("docker-native", "gradle-nodaemon", noDaemon("clean", "bootBuildImage"));
+            // The native-image buildpack reuses its cached layer when the JAR is unchanged, and Maven's JAR is
+            // reproducible: its second run would compile nothing. A resource with new content before each run makes
+            // every tool's JAR differ, so that each run compiles, without emptying the builder cache (JDK download).
+            try {
+                measure("docker-native", "maven", wrapper("mvnw", "clean", "-Pnative", "spring-boot:build-image"), true);
+                image("docker-native", "maven", "benchmark-maven:0.0.1-SNAPSHOT");
+                measure("docker-native", "jeka", wrapper("jeka", "--clean", "test", "docker:", "buildNative"), true);
+                image("docker-native", "jeka", "native-taskboard:latest");
+                measure("docker-native", "gradle", wrapper("gradlew", "clean", "bootBuildImage"), true);
+                image("docker-native", "gradle", "taskboard:0.0.1-SNAPSHOT");
+                measure("docker-native", "gradle-nodaemon", noDaemon("clean", "bootBuildImage"), true);
+            } finally {
+                Sys.deleteTree(stampFile());
+            }
         }
         gradleDaemonMemory();
 
@@ -202,7 +209,15 @@ final class LocalCampaign {
 
     /** Runs a command twice in a row and records both durations; the second one is the measure. */
     private void measure(String action, String tool, List<String> command) {
+        measure(action, tool, command, false);
+    }
+
+    /** With 'stamp', writes a resource with new content before each run (untimed), so that each build's JAR differs. */
+    private void measure(String action, String tool, List<String> command, boolean stamp) {
         for (int i = 1; i <= 2; i++) {
+            if (stamp) {
+                Sys.write(stampFile(), tool + " run " + i + " " + System.nanoTime() + "\n");
+            }
             Path log = out.resolve("logs").resolve(action + "_" + tool + "_" + i + ".log");
             Resources.Meter meter = new Resources.Meter();   // idle level for 2 s, before the timed command
             long start = System.nanoTime();
@@ -216,6 +231,11 @@ final class LocalCampaign {
             System.out.println(Sys.time() + " " + action + " " + tool + " run" + i + " " + secs + "s exit=" + code
                     + String.format(Locale.ROOT, " cpu=%.1fs mem=+%.0fMB", usage.cpuSeconds(), usage.peakMb()));
         }
+    }
+
+    /** The resource 'measure' rewrites before each run of an action whose build would otherwise be reused. */
+    private Path stampFile() {
+        return appDir.resolve("src/main/resources/bench-stamp.txt");
     }
 
     /**
