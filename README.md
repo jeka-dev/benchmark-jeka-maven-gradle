@@ -199,7 +199,7 @@ Notes:
   memory held before it: the resident Gradle daemon is measured once, as what stopping it at the end frees. They are
   machine-wide figures: close other applications for a clean run. Results measured before this have none.
 - **Apple Silicon**: native builds must run as arm64 processes; `./jeka bench: local` launches the builds with
-  `arch -arm64` when its own JVM runs under Rosetta.
+  `arch -arm64` when the processes it starts would run under Rosetta (e.g. launched from a Rosetta shell).
 
 ## 🗓️ Run plan
 
@@ -530,7 +530,7 @@ apply plugin: 'io.spring.dependency-management'
 if (!project.hasProperty('disableNative')) {
     apply plugin: 'org.graalvm.buildtools.native'
 }
-    
+        
 group = 'org.github.djeang'
 version = '0.0.1-SNAPSHOT'
 

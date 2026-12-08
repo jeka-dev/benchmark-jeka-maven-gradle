@@ -132,16 +132,21 @@ final class Sys {
         return cmd;
     }
 
+    private static List<String> archPrefix;
+
     /**
      * On Apple Silicon, a process running under Rosetta builds an x86_64 native toolchain that does not match the
-     * aarch64 GraalVM: when this JVM is not arm64 itself, its commands are launched with 'arch -arm64'.
+     * aarch64 GraalVM: when the processes this JVM starts run as x86_64, its commands are launched with 'arch -arm64'.
+     * The JVM's own architecture is not enough: an arm64 JVM started from a Rosetta shell still starts its children
+     * (bash, cc) as x86_64, so this asks a child, 'uname -m'.
      */
-    static List<String> archPrefix() {
-        if (MAC && !"aarch64".equals(System.getProperty("os.arch"))
-                && "1".equals(capture(null, "sysctl", "-n", "hw.optional.arm64").firstLine())) {
-            return List.of("arch", "-arm64");
+    static synchronized List<String> archPrefix() {
+        if (archPrefix == null) {
+            archPrefix = MAC && "1".equals(capture(null, "sysctl", "-n", "hw.optional.arm64").firstLine())
+                    && !"arm64".equals(capture(null, "uname", "-m").firstLine())
+                    ? List.of("arch", "-arm64") : List.of();
         }
-        return List.of();
+        return archPrefix;
     }
 
     /** Suffix of native executables on this platform. */

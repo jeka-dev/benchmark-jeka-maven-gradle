@@ -40,7 +40,7 @@ existing results. Say in one line what you will run, then start.
   had to be redone because of parallel activity (Gradle no-daemon figures were off by up to 4x). Ask the user to
   confirm the machine stays idle during steps 4-5, and prevent sleep with `caffeinate -i`.
 - Native builds on Apple Silicon need arm64 processes. `./jeka bench: local` launches its builds with `arch -arm64`
-  when its JVM runs under Rosetta; any native command you run yourself must be prefixed with `arch -arm64` (this
+  when the processes it starts would run under Rosetta (even with an arm64 JVM started from a Rosetta shell); any native command you run yourself must be prefixed with `arch -arm64` (this
   shell runs under Rosetta).
 - The benchmark tasks are the `bench` KBean of the repository root (`jeka-src/bench/`), run from the root:
   `./jeka bench: --doc` lists them and their options.
