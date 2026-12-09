@@ -299,8 +299,8 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
       <li>Plugins: Maven uses <code>spring-boot-maven-plugin</code> and <code>native-maven-plugin</code>; JeKa its
         <code>springboot-plugin</code>, with built-in native and Docker support; Gradle <code>org.springframework.boot</code>
         and <code>native-gradle-plugin</code>. All three also have a Jib plugin: Google's <code>jib-maven-plugin</code> and
-        <code>com.google.cloud.tools.jib</code>, with their default base image, and JeKa's <code>jib-plugin</code>, set to
-        that same base image, <code>eclipse-temurin:25-jre</code> (its own default is the Alpine variant).</li>
+        <code>com.google.cloud.tools.jib</code>, and JeKa's <code>jib-plugin</code>, all three set explicitly to the base
+        image <code>eclipse-temurin:25-jre</code>.</li>
       <li><em>JVM Docker image, Jib</em> builds the JVM image without buildpacks nor Dockerfile, layer by layer from the
         compiled classes, as an alternative to Spring Boot's <code>build-image</code> (and, for JeKa, to its
         <code>docker: build</code>, which writes a Dockerfile).</li>

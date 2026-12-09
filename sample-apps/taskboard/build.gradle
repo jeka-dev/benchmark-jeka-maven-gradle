@@ -16,6 +16,13 @@ plugins {
 apply plugin: 'io.spring.dependency-management'
 if (!project.hasProperty('disableNative')) {
     apply plugin: 'org.graalvm.buildtools.native'
+    // The repository's springdoc metadata (3.0.3, picked for 3.2.1) breaks logging at startup of the macOS
+    // executable (NoClassDefFoundError: org.slf4j.MarkerFactory); same exclusion in the 3 builds
+    graalvmNative {
+        metadataRepository {
+            excludedModules.add('org.springdoc:springdoc-openapi-starter-webmvc-ui')
+        }
+    }
 }
 
 group = 'org.github.djeang'
@@ -29,6 +36,12 @@ java {
 
 test {
     useJUnitPlatform()
+}
+
+jib {
+    from {
+        image = 'eclipse-temurin:25-jre'
+    }
 }
 
 repositories {

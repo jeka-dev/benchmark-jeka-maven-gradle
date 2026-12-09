@@ -43,6 +43,17 @@
                 <artifactId>native-maven-plugin</artifactId>
                 <configuration>
                     <skipNativeTests>true</skipNativeTests>
+                    <!-- The repository's springdoc metadata (3.0.3, picked for 3.2.1) breaks logging at startup of
+                         the macOS executable (NoClassDefFoundError: org.slf4j.MarkerFactory); same exclusion in the 3 builds -->
+                    <metadataRepository>
+                        <dependencies>
+                            <dependency>
+                                <groupId>org.springdoc</groupId>
+                                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                                <excluded>true</excluded>
+                            </dependency>
+                        </dependencies>
+                    </metadataRepository>
                 </configuration>
             </plugin>
             <plugin>
@@ -53,6 +64,11 @@
                 <groupId>com.google.cloud.tools</groupId>
                 <artifactId>jib-maven-plugin</artifactId>
                 <version>3.5.3</version>
+                <configuration>
+                    <from>
+                        <image>eclipse-temurin:25-jre</image>
+                    </from>
+                </configuration>
             </plugin>
         </plugins>
     </build>

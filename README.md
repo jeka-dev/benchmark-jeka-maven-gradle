@@ -88,9 +88,9 @@ export PATH=$PATH:$GRAALVM_HOME/bin
 - **JeKa**: `springboot-plugin`, with built-in native and Docker support (no Paketo buildpacks).
 - **Gradle**: `org.springframework.boot` and `native-gradle-plugin`. Native support is disabled with
   `-PdisableNative` for JVM-only actions.
-- **Jib**: Google's `jib-maven-plugin` and `com.google.cloud.tools.jib` Gradle plugin, with their defaults (base image
-  `eclipse-temurin:25-jre`), and JeKa's `jib-plugin` (`dev.jeka:jib-plugin`, released with JeKa), set to the same base
-  image in `jeka.properties` (`@jib.baseImage`; its own default is `eclipse-temurin:25-jre-alpine`). Jib builds the JVM
+- **Jib**: Google's `jib-maven-plugin` and `com.google.cloud.tools.jib` Gradle plugin, and JeKa's `jib-plugin`
+  (`dev.jeka:jib-plugin`, released with JeKa), all three set explicitly to the base image `eclipse-temurin:25-jre`
+  (`<from><image>` in `pom.xml`, `jib.from.image` in `build.gradle`, `@jib.baseImage` in `jeka.properties`). Jib builds the JVM
   image layer by layer from the compiled classes, without buildpacks and without a Dockerfile: the usual faster
   alternative to Spring Boot's `build-image` (and, for JeKa, to its `docker: build`, which writes a Dockerfile).
 
@@ -461,6 +461,17 @@ The complete build files of each tool, as they are in `sample-apps/taskboard/` (
                 <artifactId>native-maven-plugin</artifactId>
                 <configuration>
                     <skipNativeTests>true</skipNativeTests>
+                    <!-- The repository's springdoc metadata (3.0.3, picked for 3.2.1) breaks logging at startup of
+                         the macOS executable (NoClassDefFoundError: org.slf4j.MarkerFactory); same exclusion in the 3 builds -->
+                    <metadataRepository>
+                        <dependencies>
+                            <dependency>
+                                <groupId>org.springdoc</groupId>
+                                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                                <excluded>true</excluded>
+                            </dependency>
+                        </dependencies>
+                    </metadataRepository>
                 </configuration>
             </plugin>
             <plugin>
@@ -471,6 +482,11 @@ The complete build files of each tool, as they are in `sample-apps/taskboard/` (
                 <groupId>com.google.cloud.tools</groupId>
                 <artifactId>jib-maven-plugin</artifactId>
                 <version>3.5.3</version>
+                <configuration>
+                    <from>
+                        <image>eclipse-temurin:25-jre</image>
+                    </from>
+                </configuration>
             </plugin>
         </plugins>
     </build>
@@ -491,8 +507,11 @@ jeka.kbean.default=project
 
 jeka.classpath=dev.jeka:springboot-plugin dev.jeka:jib-plugin
 @springboot=on
-# Jib (JVM Docker image with Jib): same base image as the Maven and Gradle Jib plugins' default
+# Jib (JVM Docker image with Jib): same base image as in pom.xml and build.gradle
 @jib.baseImage=eclipse-temurin:25-jre
+# The repository's springdoc metadata (3.0.3, picked for 3.2.1) breaks logging at startup of the macOS
+# executable (NoClassDefFoundError: org.slf4j.MarkerFactory); same exclusion in the 3 builds
+@native.metadataRepoExcludedModules=org.springdoc:springdoc-openapi-starter-webmvc-ui
 ```
 
 ### JeKa `jeka.project.deps`
@@ -529,8 +548,15 @@ plugins {
 apply plugin: 'io.spring.dependency-management'
 if (!project.hasProperty('disableNative')) {
     apply plugin: 'org.graalvm.buildtools.native'
+    // The repository's springdoc metadata (3.0.3, picked for 3.2.1) breaks logging at startup of the macOS
+    // executable (NoClassDefFoundError: org.slf4j.MarkerFactory); same exclusion in the 3 builds
+    graalvmNative {
+        metadataRepository {
+            excludedModules.add('org.springdoc:springdoc-openapi-starter-webmvc-ui')
+        }
+    }
 }
-        
+
 group = 'org.github.djeang'
 version = '0.0.1-SNAPSHOT'
 
@@ -542,6 +568,12 @@ java {
 
 test {
     useJUnitPlatform()
+}
+
+jib {
+    from {
+        image = 'eclipse-temurin:25-jre'
+    }
 }
 
 repositories {
