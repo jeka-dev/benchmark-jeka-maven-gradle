@@ -7,3 +7,7 @@
 /dataSources/
 /dataSources.local.xml
 /gbrowser_project.xml
+# Per-machine files: local SDK name and Maven import (misc.xml), IDE-generated repository list and compiler settings
+/misc.xml
+/jarRepositories.xml
+/compiler.xml
