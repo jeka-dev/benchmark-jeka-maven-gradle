@@ -31,6 +31,7 @@ Use the local wrappers, from `sample-apps/taskboard/` (`./mvnw`, `./jeka`, `./gr
 
 | Action              | Maven                                    | JeKa                               | Gradle                                 |
 |---------------------|------------------------------------------|------------------------------------|----------------------------------------|
+| Help (start-up)     | `--help`                                 | `--help`                           | `--help`                               |
 | Clean               | `clean`                                  | `--clean`                          | `clean`                                |
 | Compile             | `clean compile`                          | `--clean compile`                  | `clean compileJava`                    |
 | Jar incl. tests     | `clean package`                          | `project: build`                   | `clean build -PdisableNative`          |

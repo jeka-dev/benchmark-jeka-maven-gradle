@@ -114,6 +114,7 @@ the builds in `sample-apps/taskboard/`. `./jeka bench: --doc` lists them with th
 
 | Action                                   | Maven                                    | JeKa                               | Gradle                                 |
 |------------------------------------------|------------------------------------------|------------------------------------|----------------------------------------|
+| Help (start-up)                          | `--help`                                 | `--help`                           | `--help`                               |
 | Clean                                    | `clean`                                  | `--clean`                          | `clean`                                |
 | Compile                                  | `clean compile`                          | `--clean compile`                  | `clean compileJava`                    |
 | Build JAR from scratch (incl. tests)     | `clean package`                          | `project: build`                   | `clean build -PdisableNative`          |

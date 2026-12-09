@@ -28,7 +28,7 @@ import java.util.zip.GZIPOutputStream;
  */
 final class LocalCampaign {
 
-    static final List<String> ACTIONS = List.of("clean", "compile", "jar", "native", "docker-jvm", "docker-jib",
+    static final List<String> ACTIONS = List.of("help", "clean", "compile", "jar", "native", "docker-jvm", "docker-jib",
             "docker-native");
     private static final List<String> TOOLS = List.of("maven", "jeka", "gradle", "gradle-nodaemon");
 
@@ -109,6 +109,13 @@ final class LocalCampaign {
         Sys.runToLog(appDir, env, wrapper("gradlew", "build", "-PdisableNative", "-x", "test"), log("warmup_gradle"));
 
         String exe = Sys.exe();
+        if (actions.contains("help")) {
+            // Start-up cost of each tool: its wrapper prints its help, without reading the build.
+            measure("help", "maven", wrapper("mvnw", "--help"));
+            measure("help", "jeka", wrapper("jeka", "--help"));
+            measure("help", "gradle", wrapper("gradlew", "--help"));
+            measure("help", "gradle-nodaemon", noDaemon("--help"));
+        }
         if (actions.contains("clean")) {
             measure("clean", "maven", wrapper("mvnw", "clean"));
             measure("clean", "jeka", wrapper("jeka", "--clean"));

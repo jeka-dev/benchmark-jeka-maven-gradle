@@ -558,9 +558,9 @@ cd benchmark-jeka-maven-gradle
   };
   const K3 = ["maven", "jeka", "gradle"];
   const K4 = ["maven", "jeka", "gradle", "gradleNd"];
-  const ACTIONS = { "clean": "Clean", "compile": "Compile", "jar": "JAR incl. tests", "native": "Native executable",
+  const ACTIONS = { "help": "Help (--help)", "clean": "Clean", "compile": "Compile", "jar": "JAR incl. tests", "native": "Native executable",
     "docker-jvm": "JVM Docker image", "docker-jib": "JVM Docker image, Jib", "docker-native": "Native Docker image" };
-  const LOCAL_ORDER = ["clean", "compile", "jar", "native", "docker-jvm", "docker-jib", "docker-native"];
+  const LOCAL_ORDER = ["help", "clean", "compile", "jar", "native", "docker-jvm", "docker-jib", "docker-native"];
   const CI_ORDER = ["jar", "docker-jvm", "docker-jib", "docker-native", "native"];
   // Actions a tool has no figure for (e.g. measured before its plugin was added) show no bar and "–" for it.
   const has = (m, k) => m != null && m[k] != null;
