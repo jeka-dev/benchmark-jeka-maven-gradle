@@ -1,36 +1,37 @@
 {
  "_comment": "Hand-written text of the report (HTML allowed). Figures come from data.json (./jeka bench: report). Review the summary and takeaways after each campaign.",
  "summary": [
-  "<strong>No tool wins everywhere.</strong> With its daemon running, Gradle is fastest on short local actions and in repeated test runs. JeKa is fastest whenever nothing is warm yet (a new CI runner, a new sandbox) and on Docker images, which are also the smallest. Native compilation takes about the same time with every tool, as GraalVM does the work, except for Gradle without its daemon.",
-  "For an AI agent, the build output differs far more than the time: over a whole session, Maven prints about 200 times more bytes than JeKa."
+  "<strong>No tool wins everywhere.</strong> On a warm workstation, Gradle (with daemon) is fastest to compile, build the JAR and build an image with Jib. JeKa is fastest on the JVM Docker image, and on most actions when nothing is warm yet (a new CI runner, a new sandbox). Native builds take about the same time with every tool when caches are warm, as GraalVM does the work.",
+  "For an AI agent, the build output differs far more than the time: over a whole session, Maven prints more than 200 times more bytes than JeKa."
  ],
  "findings": [
   "",
   "Maven and Gradle run Paketo buildpacks; JeKa writes a Dockerfile.",
-  "Gradle also skips an unchanged test run.",
+  "Gradle (with daemon) also skips an unchanged test run.",
   ""
  ],
  "local": [
-  "With its daemon, Gradle is fastest on short actions (clean, compile, JAR). JeKa and Maven are close behind.",
-  "JeKa is fastest on Docker images: twice as fast as Maven for the JVM image, as it generates a Dockerfile instead of running Paketo buildpacks.",
-  "With the daemon, native executables take about the same time with every tool (74 to 80 s): GraalVM does the work.",
-  "Without its daemon, Gradle is the slowest everywhere, and takes nearly twice as long for the native executable (138 s in both runs). The cause has not been analyzed."
+  "Gradle (with daemon) is fastest to compile and to build the JAR (3.9 s, against 5.0 s for JeKa and 5.5 s for Maven). JeKa is fastest on clean. Printing the help takes 0.3 s or less with every tool.",
+  "JeKa builds the JVM Docker image in 5.7 s, against 8.7 s for Gradle (with daemon) and 13.4 s for Maven, as it generates a Dockerfile instead of running Paketo buildpacks.",
+  "With Jib, the three tools do the same work and the gap narrows: 6.4 s for Gradle (with daemon), 8.0 s for JeKa, 8.3 s for Maven. Jib is faster than buildpacks for Maven and Gradle, but not faster than JeKa's own Docker build.",
+  "Native builds are close: 76 to 82 s for the executable, 71 to 73 s for the Docker image.",
+  "Gradle (no daemon) is the slowest on every action except the help: it adds about 6 to 7 s to the short ones."
  ],
- "localConditions": "with no other activity on the machine",
+ "localConditions": "with no other build running on the machine",
  "ci": [
-  "With global caches, Gradle builds the JAR fastest (7 s against 10 to 11 s). JeKa and Gradle build the JVM image in 14 s, against 24 s for Maven. Native builds are within 8 % of each other.",
-  "With no cache at all, JeKa is fastest on every action. Its JVM image takes less than a third of the time of Maven and Gradle; its JAR build less than half the time of Gradle, which also downloads its own distribution and starts its daemon; its native image about 20 % less than the others.",
-  "Gradle gains the most from the caches and JeKa the least, as it has the least to download (see the table view)."
+  "With global caches, Gradle (with daemon) is fastest on the JAR (11 s, against 14 s for Maven and JeKa) and with Jib (12 s, against 15 s for JeKa and 18 s for Maven). JeKa and Gradle (with daemon) build the JVM image in 18 s, against 30 s for Maven. Native builds are within 4 % of each other.",
+  "With no cache at all, JeKa is fastest on every action except the native executable, where the tools are within 4 %. Its JVM image takes about a quarter of the time of Maven and Gradle (with daemon); its JAR build less than half the time of Gradle (with daemon), which also downloads its own distribution and starts its daemon; its native image 17 to 20 % less than the others.",
+  "On the JAR and JVM images, Gradle (with daemon) gains the most from the caches and JeKa the least, as it has the least to download (see the table view)."
  ],
  "agent": [
-  "JeKa starts fastest in a new sandbox: 30 % faster than Maven, 2.3 times faster than Gradle, which downloads its distribution and starts its daemon first.",
-  "Gradle is then fastest in the edit-and-test loop, and skips an unchanged test run entirely (<code>test UP-TO-DATE</code>).",
-  "Over a whole session, JeKa takes the least time, as the cold start weighs more than the loop.",
+  "JeKa starts fastest in a new sandbox: 8.9 s, against 13.1 s for Maven and 24.3 s for Gradle (with daemon), which downloads its distribution and starts its daemon first.",
+  "Gradle (with daemon) is then fastest when code changes (3.0 s, against 4.5 s for JeKa and 4.8 s for Maven), and skips an unchanged test run entirely (<code>test UP-TO-DATE</code>). JeKa is fastest on a single test class.",
+  "Over the measured session, JeKa takes the least time, as the cold start weighs more than the loop. Gradle (with daemon) makes up for its slower start after about ten edit-and-test cycles.",
   "JeKa prints the least on every step. Maven prints one line per downloaded file and forwards the tests' own logs to the console, which Gradle and JeKa do not.",
-  "In a typical test loop (first run, 10 edit-and-test cycles, 5 single-class runs), Maven output amounts to about 255k tokens, more than a 200k context window; JeKa about 2.4k and Gradle about 4.2k. Maven's quiet flag barely helps, as the tests' own Spring logs still reach the console."
+  "In a typical test loop (first run, 10 edit-and-test cycles, 5 single-class runs), Maven output amounts to about 255k tokens, more than a 200k context window; JeKa about 2.3k and Gradle (with daemon) about 4.2k. Maven's quiet flag barely helps, as the tests' own Spring logs still reach the console."
  ],
- "sessionVerdict": "thanks to the cold start; Gradle is fastest from the second step on",
- "sizes": "Maven and Gradle produce the same images, as both run the same Spring Boot buildpacks. JeKa builds its images from its own Dockerfiles: 45 % smaller for the JVM image (Alpine JRE base) and 40 % smaller for the native one.",
+ "sessionVerdict": "thanks to the cold start; Gradle (with daemon) is fastest when code changes",
+ "sizes": "Maven and Gradle produce images of the same size, as both run the same Spring Boot buildpacks. JeKa builds its images from its own Dockerfiles: 24 % smaller for the JVM image (Alpine JRE base) and 11 % smaller for the native one, once unpacked. With Jib, the three tools use the same base image and the sizes are identical.",
  "imageStore": "containerd",
  "baseImages": {
   "maven": {"docker-jvm": "paketobuildpacks/ubuntu-resolute-run-tiny", "docker-jib": "eclipse-temurin:25-jre", "docker-native": "paketobuildpacks/ubuntu-resolute-run-tiny"},
@@ -38,5 +39,5 @@
   "gradle": {"docker-jvm": "paketobuildpacks/ubuntu-resolute-run-tiny", "docker-jib": "eclipse-temurin:25-jre", "docker-native": "paketobuildpacks/ubuntu-resolute-run-tiny"}
  },
  "pending": "Windows workstation (Intel i7-1165G7, 16 GB)",
- "campaign": "<strong>About this campaign.</strong> The local and sandbox measurements were run twice on 1 December 2026. The first run overlapped with other activity on the workstation; the figures here come from the second run, on a quiet machine. Two Gradle no-daemon values changed significantly between the two (JVM image 62 s → 15 s, native executable 83 s → 138 s); both runs of the second campaign agree with each other. A dry run with JeKa 0.11.73 had revealed an unwanted Ivy download, fixed in 0.11.74 (<a href=\"https://github.com/jeka-dev/jeka/issues/347\" target=\"_blank\" rel=\"noopener\">jeka#347</a>); its figures are not published."
+ "campaign": "<strong>About this campaign.</strong> It is the first with Jib and the help command. Since 0.11.78, JeKa applies the same GraalVM reachability metadata as the Maven and Gradle plugins: its macOS native executable grew from 115 to 122 MB, the size of the others, and its local native Docker build went from 62 to 71 s; the larger metadata is the likely cause, not tested separately. The three builds exclude the metadata of springdoc, which made the macOS executables crash at startup. GitHub runners were slower than on 1 December for the native builds with global caches, for all three tools: compare the tools with each other, not with the previous campaign."
 }

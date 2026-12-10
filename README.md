@@ -4,7 +4,7 @@ How long do Maven, JeKa and Gradle take to build the same Spring Boot applicatio
 up to JVM and native Docker images?
 
 > [!IMPORTANT]
-> **Status: new campaign run on 2026-12-01** with Java 25, Spring Boot 4.2.0, Maven 3.10.2, JeKa 0.11.74
+> **Status: new campaign run on 2026-12-10** with Java 25, Spring Boot 4.2.0, Maven 3.10.2, JeKa 0.11.79
 > and Gradle 9.9.3: macOS workstation, fresh sandbox and GitHub Actions. The Windows workstation is still to run
 > (see [Run plan](#-run-plan)).
 > The results are also published as a report: <https://jeka-dev.github.io/benchmark-jeka-maven-gradle/>
@@ -14,8 +14,8 @@ up to JVM and native Docker images?
 
 ## 🎯 What is measured
 
-Seven common build actions, run with each tool's default configuration (no build cache, no parallel tuning,
-no custom optimization), in three contexts, plus an AI-agent scenario:
+Seven common build actions (plus `--help` on the workstations, for the start-up time), run with each tool's default
+configuration (no build cache, no parallel tuning, no custom optimization), in three contexts, plus an AI-agent scenario:
 
 | Context              | Where                                    | Caches                                                         |
 |----------------------|------------------------------------------|----------------------------------------------------------------|
@@ -127,7 +127,8 @@ Notes:
 - JeKa `project: build` cleans `jeka-output/`, then compiles, tests and packs the JAR (since 0.11.7x, `pack` alone no longer runs tests).
 - JeKa `--clean` only deletes `jeka-output/`; dependency resolution is cached in `.jeka-work/`.
   For cold local runs, add `--clean-work` (e.g. `./jeka --clean --clean-work compile`).
-- The *Gradle (no daemon)* column uses the same commands with `--no-daemon`.
+- *Gradle (with daemon)* uses the commands as listed: the daemon is Gradle's default, in CI and in the sandbox too, where
+  the first command starts it. *Gradle (no daemon)*, on the workstations only, adds `--no-daemon`.
 - The Jib commands name `test` so that, like the other Docker actions, they run the tests (`jib:dockerBuild` and
   `jibDockerBuild` alone only compile). Jib builds a linux/amd64 image unless told otherwise: on an arm64 machine,
   `./jeka bench: local` adds `-Djib.from.platforms=linux/arm64` (JeKa: `jib: platforms=linux/arm64`), so that all
@@ -215,8 +216,8 @@ Notes:
    and to 0.11.79, whose wrapper ignores the `JAVA_VERSION` variable of the Java Docker images (fresh-sandbox run).
 4. ✅ **Smoke test** each tool: `./mvnw clean package`, `./jeka project: build`, `./gradlew clean build -PdisableNative`,
    then one native Docker build per tool. Run the app image once to check it starts.
-5. **Local, macOS** (Apple M4 Pro, 48 GB): `./jeka bench: local` (Maven, JeKa, Gradle and Gradle `--no-daemon`, warm,
-   all actions). Done for the 2026-12-01 campaign; to run again, with Jib, together with Windows.
+5. ✅ **Local, macOS** (Apple M4 Pro, 48 GB): `./jeka bench: local` (Maven, JeKa, Gradle and Gradle `--no-daemon`, warm,
+   all actions). Done on 2026-12-10, on commit `cbb09b8`, which Windows must use too.
 6. **Local, Windows** (Intel i7-1165G7, 16 GB): the **same bench** as macOS. Both workstations run `./jeka bench: local`
    (Windows: `.\jeka.ps1 bench: local`) with all actions (no `actions=`), on the same pushed commit with no uncommitted
    change, so with the same build files, wrappers and tool versions. `report` checks it: a Windows run that differs
@@ -230,10 +231,10 @@ Notes:
 8. ✅ **CI**: trigger `zero-cache` once, and `global-caches` once to fill the cache and once more to measure
    (when the build files have not changed since the last run, the cache already exists and one trigger is enough).
    Read each run with `./jeka bench: runIds=<run-id> ciReport`.
-9. **Report**: `./jeka bench: runIds="<global-caches run> <zero-cache run>" report`, then review the summary and takeaways in
+9. ✅ **Report**: `./jeka bench: runIds="<global-caches run> <zero-cache run>" report`, then review the summary and takeaways in
    `docs/report-notes.json`; preview with `python3 -m http.server -d docs`.
-10. **Jib**: measure the *JVM Docker image with Jib* action (Maven, JeKa and Gradle), added after the 2026-12-01 campaign:
-    in every context except the fresh sandbox, at the next campaign.
+10. ✅ (except Windows) **Jib**: measure the *JVM Docker image with Jib* action (Maven, JeKa and Gradle), added after the
+    2026-12-01 campaign, in every context except the fresh sandbox.
 11. ✅ (except Windows) Fill in the tables below (with image sizes and their base image), then rewrite the observations
    from the new figures only.
 
@@ -242,25 +243,24 @@ Notes:
 ## 📈 Results
 
 ### macOS workstation, warm
-**Specs:** Apple M4 Pro, 48 GB RAM, macOS 26.6.2. Measured on 2026-12-01 with `./bench-local`.
+**Specs:** Apple M4 Pro, 48 GB RAM, macOS 26.6.2. Measured on 2026-12-10 with `./jeka bench: local`.
 
-| Action                                  | Maven  | JeKa   | Gradle | Gradle (no daemon) |
-|-----------------------------------------|--------|--------|--------|--------------------|
-| Clean                                   | 0.76s  | 0.62s  | 0.38s  | 5.82s              |
-| Compile                                 | 1.68s  | 1.57s  | 0.81s  | 7.04s              |
-| Build JAR from scratch (incl. tests)    | 5.30s  | 5.29s  | 3.89s  | 10.73s             |
-| Native executable from compiled classes | 1m 20s | 1m 15s | 1m 14s | 2m 18s             |
-| JVM Docker image from scratch           | 13.19s | 6.12s  | 8.66s  | 15.09s             |
-| JVM Docker image with Jib               | –      | –      | –      | –                  |
-| Native Docker image from scratch        | 1m 13s | 1m 2s  | 1m 11s | 1m 21s             |
+| Action                                  | Maven  | JeKa   | Gradle (with daemon) | Gradle (no daemon) |
+|-----------------------------------------|--------|--------|----------------------|--------------------|
+| Help (start-up)                         | 0.17s  | 0.17s  | 0.26s                | 0.25s              |
+| Clean                                   | 0.79s  | 0.24s  | 0.39s                | 6.21s              |
+| Compile                                 | 1.71s  | 1.14s  | 0.91s                | 7.33s              |
+| Build JAR from scratch (incl. tests)    | 5.47s  | 5.01s  | 3.92s                | 10.96s             |
+| Native executable from compiled classes | 1m 22s | 1m 18s | 1m 16s               | 1m 24s             |
+| JVM Docker image from scratch           | 13.44s | 5.67s  | 8.70s                | 15.36s             |
+| JVM Docker image with Jib               | 8.33s  | 7.96s  | 6.40s                | 13.99s             |
+| Native Docker image from scratch        | 1m 13s | 1m 11s | 1m 13s               | 1m 25s             |
 
-*JVM Docker image with Jib*: added after this campaign, measured at the next one (– not measured yet).
-
-Takeaways: with its daemon, Gradle is fastest on short actions (clean, compile, JAR); JeKa and Maven are close
-behind. JeKa is fastest on Docker images: twice as fast as Maven for the JVM image, as it generates a Dockerfile
-instead of running Paketo buildpacks. With the daemon, native executables take about the same time with every tool
-(74 to 80 s): GraalVM does the work. Without its daemon, Gradle is the slowest everywhere, and takes nearly twice as
-long for the native executable (both runs at 138 s).
+Takeaways: Gradle (with daemon) is fastest to compile, to build the JAR and to build an image with Jib. JeKa is
+fastest on clean and on the JVM Docker image (5.7 s, against 8.7 s for Gradle (with daemon) and 13.4 s for Maven), as
+it generates a Dockerfile instead of running Paketo buildpacks. With Jib, where the three tools do the same work, the
+gap narrows. Native builds are close (76 to 82 s for the executable, 71 to 73 s for the Docker image): GraalVM does
+the work. Gradle (no daemon) is the slowest on every action except the help.
 
 <details>
 <summary>Previous run (JeKa 0.11.12, Maven 3.9.9, Gradle 8.12, Boot 3.4.1, Java 21)</summary>
@@ -281,15 +281,16 @@ actions and much faster for JVM Docker images, as it generates a Dockerfile inst
 ### Windows workstation, warm
 **Specs:** 11th Gen Intel Core i7-1165G7, 16 GB RAM
 
-| Action                                  | Maven | JeKa | Gradle | Gradle (no daemon) |
-|-----------------------------------------|-------|------|--------|--------------------|
-| Clean                                   | –     | –    | –      | –                  |
-| Compile                                 | –     | –    | –      | –                  |
-| Build JAR from scratch (incl. tests)    | –     | –    | –      | –                  |
-| Native executable from compiled classes | –     | –    | –      | –                  |
-| JVM Docker image from scratch           | –     | –    | –      | –                  |
-| JVM Docker image with Jib               | –     | –    | –      | –                  |
-| Native Docker image from scratch        | –     | –    | –      | –                  |
+| Action                                  | Maven | JeKa | Gradle (with daemon) | Gradle (no daemon) |
+|-----------------------------------------|-------|------|----------------------|--------------------|
+| Help (start-up)                         | –     | –    | –                    | –                  |
+| Clean                                   | –     | –    | –                    | –                  |
+| Compile                                 | –     | –    | –                    | –                  |
+| Build JAR from scratch (incl. tests)    | –     | –    | –                    | –                  |
+| Native executable from compiled classes | –     | –    | –                    | –                  |
+| JVM Docker image from scratch           | –     | –    | –                    | –                  |
+| JVM Docker image with Jib               | –     | –    | –                    | –                  |
+| Native Docker image from scratch        | –     | –    | –                    | –                  |
 
 <details>
 <summary>Previous run (JeKa 0.11.12, Maven 3.9.9, Gradle 8.12, Boot 3.4.1, Java 21)</summary>
@@ -309,23 +310,24 @@ slower than on macOS, making a native Docker build cheaper than a local native e
 
 ### GitHub Actions
 
-| Action                                  | global-caches<br>Maven / JeKa / Gradle | zero-cache<br>Maven / JeKa / Gradle |
-|-----------------------------------------|----------------------------------------|-------------------------------------|
-| Build JAR from scratch (incl. tests)    | 11s / 10s / 7s                         | 23s / 18s / 43s                     |
-| Native executable from compiled classes | 5m 31s / 5m 11s / 5m 18s               | 7m 26s / 6m 49s / 7m 22s            |
-| JVM Docker image from scratch           | 24s / 14s / 14s                        | 1m 11s / 20s / 1m 16s               |
-| JVM Docker image with Jib               | – / – / –                              | – / – / –                           |
-| Native Docker image from scratch        | 3m 32s / 3m 17s / 3m 18s               | 5m 36s / 4m 30s / 5m 33s            |
+| Action                                  | global-caches<br>Maven / JeKa / Gradle (with daemon) | zero-cache<br>Maven / JeKa / Gradle (with daemon) |
+|-----------------------------------------|------------------------------------------------------|---------------------------------------------------|
+| Build JAR from scratch (incl. tests)    | 14s / 14s / 11s                                      | 21s / 17s / 43s                                   |
+| Native executable from compiled classes | 7m 2s / 6m 53s / 6m 46s                              | 7m 5s / 7m 7s / 7m 23s                            |
+| JVM Docker image from scratch           | 30s / 18s / 18s                                      | 1m 26s / 22s / 1m 29s                             |
+| JVM Docker image with Jib               | 18s / 15s / 12s                                      | 28s / 23s / 46s                                   |
+| Native Docker image from scratch        | 4m 36s / 4m 32s / 4m 29s                             | 5m 25s / 4m 30s / 5m 36s                          |
 
-Median of 3 jobs; runs [46548514613](https://github.com/jeka-dev/benchmark-jeka-maven-gradle/actions/runs/46548514613)
-(global-caches) and [46543652537](https://github.com/jeka-dev/benchmark-jeka-maven-gradle/actions/runs/46543652537)
-(zero-cache), on 2026-12-01.
+Median of 3 jobs; runs [48446004653](https://github.com/jeka-dev/benchmark-jeka-maven-gradle/actions/runs/48446004653)
+(global-caches) and [48439205506](https://github.com/jeka-dev/benchmark-jeka-maven-gradle/actions/runs/48439205506)
+(zero-cache), on 2026-12-10.
 
-Takeaways: with global caches, Gradle builds the JAR fastest (7 s against 10 to 11 s), JeKa and Gradle build the JVM
-Docker image in 14 s against 24 s for Maven, and native builds are within 8 % of each other. With no cache at all,
-JeKa is fastest on every action: its JVM Docker image takes less than a third of the time of Maven and Gradle, its
-JAR build less than half the time of Gradle, which also has to download its own distribution and start its daemon,
-and its native Docker image about 20 % less than the others.
+Takeaways: with global caches, Gradle (with daemon) is fastest on the JAR and with Jib, JeKa and Gradle (with daemon)
+build the JVM Docker image in 18 s against 30 s for Maven, and native builds are within 4 % of each other. With no
+cache at all, JeKa is fastest on every action except the native executable, where the tools are within 4 %: its JVM
+Docker image takes about a quarter of the time of Maven and Gradle (with daemon), its JAR build less than half the
+time of Gradle (with daemon), which also has to download its own distribution and start its daemon, and its native
+Docker image 17 to 20 % less than the others.
 
 <details>
 <summary>Previous run, global caches only (JeKa 0.11.12, Maven 3.9.9, Gradle 8.12, Boot 3.4.1, Java 21)</summary>
@@ -343,20 +345,21 @@ faster for JVM images, partly because it pulls fewer Docker images.
 
 ### Fresh sandbox (AI agents)
 **Host:** Apple M4 Pro, Docker Desktop VM (14 CPUs, 8 GB), `eclipse-temurin:25-jdk` sandbox.
-Median of 3 sessions: duration in seconds, then output size in lines. Measured on 2026-12-01 with `./bench-agent`.
+Median of 3 sessions: duration in seconds, then output size in lines. Measured on 2026-12-10 with `./jeka bench: agent`.
 
-| Step                                         | Maven | JeKa | Gradle | Output lines<br>Maven / JeKa / Gradle |
-|----------------------------------------------|-------|------|--------|---------------------------------------|
-| `test`, cold (first command of the session)  | 12.6  | 8.9  | 20.8   | 1550 / 15 / 31                        |
-| `test` again, nothing changed                | 3.5   | 3.0  | 0.5    | 548 / 11 / 16                         |
-| `test` after editing one class               | 4.6   | 4.8  | 2.9    | 550 / 11 / 17                         |
-| One test class                               | 1.3   | 1.0  | 0.9    | 41 / 10 / 16                          |
-| `test`, quiet flag                           | 3.5   | 3.0  | 2.8    | 395 / 0 / 6                           |
+| Step                                        | Maven | JeKa | Gradle (with daemon) | Output lines<br>Maven / JeKa / Gradle (with daemon) |
+|---------------------------------------------|-------|------|----------------------|-----------------------------------------------------|
+| `test`, cold (first command of the session) | 13.1  | 8.9  | 24.3                 | 1550 / 15 / 31                                      |
+| `test` again, nothing changed               | 3.6   | 2.7  | 0.6                  | 548 / 11 / 16                                       |
+| `test` after editing one class              | 4.8   | 4.5  | 3.0                  | 550 / 11 / 17                                       |
+| One test class                              | 1.3   | 0.6  | 0.9                  | 41 / 10 / 16                                        |
+| `test`, quiet flag                          | 3.6   | 2.7  | 2.9                  | 395 / 0 / 6                                         |
 
-Takeaways: JeKa starts fastest in a new sandbox (30 % faster than Maven, 2.3 times faster than Gradle, which
-downloads its distribution and starts its daemon first). Gradle is then fastest in the edit-and-test loop, and
-skips an unchanged test run entirely. JeKa prints the least on every step: about 100 times fewer lines than Maven,
-which matters for an agent that reads all of it.
+Takeaways: JeKa starts fastest in a new sandbox (32 % faster than Maven, 2.7 times faster than Gradle (with daemon),
+which downloads its distribution and starts its daemon first), and is fastest on a single test class. Gradle (with
+daemon) is fastest when code changes, and skips an unchanged test run entirely: it makes up for its slower start after
+about ten edit-and-test cycles. JeKa prints the least on every step, about 100 times fewer lines than Maven on the
+first run, which matters for an agent that reads all of it.
 
 #### Tokens in a typical test loop
 
@@ -364,39 +367,41 @@ A typical agent task: one first `test` run, then 10 cycles of editing code and r
 single test class, reading the whole output of each command. Computed from the step medians above
 (output bytes / 4, an approximation: actual counts depend on the model's tokenizer).
 
-| Tokens read                  | Maven  | JeKa  | Gradle |
-|------------------------------|--------|-------|--------|
-| First test run               | ≈ 100k | ≈ 233 | ≈ 406  |
-| Each edit-and-test cycle     | ≈ 15k  | ≈ 160 | ≈ 261  |
-| Each cycle, quiet flag (`-q`)| ≈ 12k  | 0     | ≈ 162  |
-| Each single-class run        | ≈ 525  | ≈ 111 | ≈ 234  |
-| **Whole loop**               | **≈ 255k** | **≈ 2.4k** | **≈ 4.2k** |
-| Whole loop, quiet flag       | ≈ 221k | ≈ 0.8k | ≈ 3.2k |
+| Tokens read                   | Maven      | JeKa       | Gradle (with daemon) |
+|-------------------------------|------------|------------|----------------------|
+| First test run                | ≈ 101k     | ≈ 228      | ≈ 406                |
+| Each edit-and-test cycle      | ≈ 15k      | ≈ 156      | ≈ 261                |
+| Each cycle, quiet flag (`-q`) | ≈ 12k      | 0          | ≈ 162                |
+| Each single-class run         | ≈ 525      | ≈ 106      | ≈ 234                |
+| **Whole loop**                | **≈ 255k** | **≈ 2.3k** | **≈ 4.2k**           |
+| Whole loop, quiet flag        | ≈ 222k     | ≈ 0.8k     | ≈ 3.2k               |
 
 Takeaways: with Maven, the loop alone exceeds a 200k-token context window, mostly from the dependency downloads of the
-first run and the tests' own Spring logs, which `-q` does not remove. JeKa reads about 100 times fewer tokens than Maven
-and 40 % fewer than Gradle. These are counted once, as read: an agent that keeps the outputs in its context pays
-for them again on every later turn.
+first run and the tests' own Spring logs, which `-q` does not remove. JeKa reads about 100 times fewer tokens than
+Maven and 45 % fewer than Gradle (with daemon). These are counted once, as read: an agent that keeps the outputs in
+its context pays for them again on every later turn.
 
 ### Image sizes
 
 Measured on the macOS workstation (linux/arm64 images), Docker Desktop with the containerd image store.
-Sizes depend on the image store, so they are compared between tools, not with the previous run.
+*Unpacked* is the files in the image, the figure compared; *compressed* estimates what a pull transfers (see
+[Methodology](#-methodology)). The previous run recorded the size Docker reports, which is not comparable.
 
-| Image          | Size   | Base image                                |
-|----------------|--------|-------------------------------------------|
-| Maven JVM      | 676 MB | paketobuildpacks/ubuntu-resolute-run-tiny |
-| Maven native   | 328 MB | paketobuildpacks/ubuntu-resolute-run-tiny |
-| JeKa JVM       | 375 MB | eclipse-temurin:25-jre-alpine             |
-| JeKa native    | 192 MB | paketobuildpacks/run-jammy-tiny           |
-| Gradle JVM     | 676 MB | paketobuildpacks/ubuntu-resolute-run-tiny |
-| Gradle native  | 327 MB | paketobuildpacks/ubuntu-resolute-run-tiny |
-| Maven Jib      | –      | eclipse-temurin:25-jre                    |
-| JeKa Jib       | –      | eclipse-temurin:25-jre                    |
-| Gradle Jib     | –      | eclipse-temurin:25-jre                    |
+| Image          | Unpacked | Compressed | Base image                                |
+|----------------|----------|------------|-------------------------------------------|
+| Maven JVM      | 342 MB   | 124 MB     | paketobuildpacks/ubuntu-resolute-run-tiny |
+| Maven native   | 168 MB   | 56 MB      | paketobuildpacks/ubuntu-resolute-run-tiny |
+| JeKa JVM       | 259 MB   | 103 MB     | eclipse-temurin:25-jre-alpine             |
+| JeKa native    | 150 MB   | 50 MB      | paketobuildpacks/run-jammy-tiny           |
+| Gradle JVM     | 342 MB   | 124 MB     | paketobuildpacks/ubuntu-resolute-run-tiny |
+| Gradle native  | 168 MB   | 56 MB      | paketobuildpacks/ubuntu-resolute-run-tiny |
+| Maven Jib      | 395 MB   | 140 MB     | eclipse-temurin:25-jre                    |
+| JeKa Jib       | 395 MB   | 140 MB     | eclipse-temurin:25-jre                    |
+| Gradle Jib     | 395 MB   | 140 MB     | eclipse-temurin:25-jre                    |
 
-Maven and Gradle produce the same images, as both run the same Spring Boot buildpacks. JeKa's images are the
-smallest: 45 % smaller for the JVM image (Alpine JRE base) and 40 % smaller for the native one.
+Maven and Gradle produce images of the same size, as both run the same Spring Boot buildpacks. JeKa's images are the
+smallest: 24 % smaller for the JVM image (Alpine JRE base) and 11 % smaller for the native one, once unpacked. With
+Jib, the three tools use the same base image and the sizes are identical.
 
 <details>
 <summary>Previous run</summary>
