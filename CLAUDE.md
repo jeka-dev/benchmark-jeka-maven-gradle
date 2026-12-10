@@ -21,7 +21,7 @@ All paths below are relative to `sample-apps/taskboard/`. Output names derive fr
 - JeKa has no build class: it uses the `project` KBean (default) plus the `springboot` and `jib` plugins injected via `jeka.properties` (`jeka.classpath=dev.jeka:springboot-plugin dev.jeka:jib-plugin`, `@springboot=on`, `@jib.baseImage=eclipse-temurin:25-jre`).
 - Gradle applies the GraalVM native plugin unless `-PdisableNative` is passed; JVM-only Gradle runs in the benchmark therefore use that flag.
 - Maven uses the `native` profile from `spring-boot-starter-parent` (`-Pnative`).
-- Mill (since the campaign after 2026-12-10's 0.11.79 one; older data has no `mill`/`millNd` series, so consumers must accept their absence):
+- Mill (since the second 2026-12-10 campaign, on commit 9956cfc; older data has no `mill`/`millNd` series, so consumers must accept their absence):
   - `mill-jvm-version: system` takes `java` from the `PATH`, not from `JAVA_HOME`: put GraalVM 25 first in the `PATH` for manual runs (with a JDK 21 the compilation fails on unnamed variables).
   - `clean` is an exclusive command that Mill runs after the other tasks: `./mill clean + compile` deletes what it compiled. Use two commands; `bench: local` runs `clean` untimed before each run, the workflows use `./mill clean && ./mill ...`.
   - `--no-daemon` (formerly `--no-server`) must be the first argument. Series `mill` and `mill-nodaemon`, like Gradle's.

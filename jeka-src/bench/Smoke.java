@@ -1,6 +1,7 @@
 package bench;
 
 import java.io.IOException;
+import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -41,7 +42,7 @@ final class Smoke {
         this.kind = kind;
         this.target = target;
         String envPort = System.getenv("SMOKE_PORT");
-        this.port = envPort != null ? Integer.parseInt(envPort) : 20000 + ThreadLocalRandom.current().nextInt(20000);
+        this.port = envPort != null ? Integer.parseInt(envPort) : freePort();
         String envTimeout = System.getenv("SMOKE_TIMEOUT");
         this.timeoutSeconds = envTimeout != null ? Integer.parseInt(envTimeout) : 60;
     }
@@ -61,6 +62,19 @@ final class Smoke {
         } finally {
             smoke.stop();
         }
+    }
+
+    /** A free port below 32768, where Linux starts taking the ports of outgoing connections. */
+    private static int freePort() {
+        for (int i = 0; i < 50; i++) {
+            int candidate = 20000 + ThreadLocalRandom.current().nextInt(12000);
+            try (ServerSocket socket = new ServerSocket(candidate)) {
+                return candidate;
+            } catch (IOException e) {
+                // in use: try another one
+            }
+        }
+        throw new IllegalStateException("No free port found for the smoke test");
     }
 
     private Outcome check() {

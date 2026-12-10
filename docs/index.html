@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0f1216">
-<meta name="description" content="Full report: build times of Maven, JeKa and Gradle on a Spring Boot 4.2 microservice, on a developer workstation, on GitHub Actions and in an AI-agent sandbox.">
+<meta name="description" content="Full report: build times of Maven, JeKa, Gradle and Mill on a Spring Boot 4.2 microservice, on a developer workstation, on GitHub Actions and in an AI-agent sandbox.">
 <title>Spring Boot Build Benchmark 2026</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,6 +25,8 @@
   --jeka: #d95926;
   --gradle: #199e70;
   --gradle-nd: #c98500;
+  --mill: #9085e9;
+  --mill-nd: #d55181;
   --code-bg: #1a1f26;
   --font-display: "Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif;
   --font-body: "Source Sans 3", "Segoe UI", Roboto, sans-serif;
@@ -193,7 +195,7 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
 
 <header class="masthead">
   <div class="label" id="kicker">JeKa project · Benchmark report</div>
-  <h1>Spring Boot Build Benchmark: Maven, JeKa and Gradle</h1>
+  <h1>Spring Boot Build Benchmark: Maven, JeKa, Gradle and Mill</h1>
   <p class="lede">Seven everyday build actions (JVM Docker images both with buildpacks and with Jib) on the same Spring Boot<span id="boot-short"></span> microservice, measured on a developer
     workstation, on GitHub Actions with and without caches, and in the fresh sandbox an AI coding agent starts from.</p>
   <div class="meta-row" id="meta"></div>
@@ -228,7 +230,7 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
     <h3>Fastest tool, action by action</h3>
     <div class="table-wrap" id="verdict"></div>
     <p class="note">Computed from the figures below: second runs on the workstation (to 0.1 s), medians in CI (to the
-      second). Several tools are listed on a tie. Gradle without daemon is left out of the ranking.</p>
+      second). Several tools are listed on a tie. Gradle and Mill without daemon are left out of the ranking.</p>
   </div>
 </section>
 
@@ -241,7 +243,7 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
       tracker: a REST and GraphQL API sized like an average microservice, with ten business domains
       (tasks, projects, teams, members, comments, tags, milestones, attachments, notifications, invoices), each with its
       model, status lifecycle, validation, in-memory repository, service, REST and GraphQL controllers. It is derived
-      from the Baeldung Spring Boot Native tutorial. The three tools build the same sources with their default
+      from the Baeldung Spring Boot Native tutorial. The four tools build the same sources with their default
       configuration: no build cache, no parallel tuning, no custom optimization.</p>
   </div>
   <div class="two-col">
@@ -267,8 +269,8 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
       <table>
         <thead><tr><th>Context</th><th>Where</th><th>What is warm</th></tr></thead>
         <tbody>
-          <tr><td><a href="#local">Workstation, warm</a></td><td>macOS<span id="ctx-windows"></span>, <code>./jeka bench: local</code></td><td>Everything: dependencies, wrappers, Gradle daemon, Docker layers</td></tr>
-          <tr><td><a href="#ci">CI, global caches</a></td><td>GitHub Actions, <code>global-caches.yml</code></td><td>Dependency caches only (<code>~/.m2</code>, <code>~/.jeka/cache</code>, <code>~/.gradle/caches</code>), as a typical pipeline does</td></tr>
+          <tr><td><a href="#local">Workstation, warm</a></td><td>macOS<span id="ctx-windows"></span>, <code>./jeka bench: local</code></td><td>Everything: dependencies, wrappers, Gradle and Mill daemons, Docker layers</td></tr>
+          <tr><td><a href="#ci">CI, global caches</a></td><td>GitHub Actions, <code>global-caches.yml</code></td><td>Dependency caches only (<code>~/.m2</code>, <code>~/.jeka/cache</code>, <code>~/.gradle/caches</code>, <code>~/.cache/coursier</code>), as a typical pipeline does</td></tr>
           <tr><td><a href="#ci">CI, zero cache</a></td><td>GitHub Actions, <code>zero-cache.yml</code></td><td>Nothing: caches and Docker images are wiped before each tool</td></tr>
           <tr><td><a href="#agent">Fresh sandbox</a></td><td>New container per tool, <code>./jeka bench: agent</code></td><td>Nothing at start, then what the session builds up</td></tr>
         </tbody>
@@ -280,32 +282,34 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
     <h3>Commands measured</h3>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Action</th><th>Maven <code>./mvnw</code></th><th>JeKa <code>./jeka</code></th><th>Gradle <code>./gradlew</code></th></tr></thead>
+        <thead><tr><th>Action</th><th>Maven <code>./mvnw</code></th><th>JeKa <code>./jeka</code></th><th>Gradle <code>./gradlew</code></th><th>Mill <code>./mill</code></th></tr></thead>
         <tbody>
-          <tr><td>Help (--help)</td><td><code>--help</code></td><td><code>--help</code></td><td><code>--help</code></td></tr>
-          <tr><td>Clean</td><td><code>clean</code></td><td><code>--clean</code></td><td><code>clean</code></td></tr>
-          <tr><td>Compile</td><td><code>clean compile</code></td><td><code>--clean compile</code></td><td><code>clean compileJava</code></td></tr>
-          <tr><td>JAR incl. tests</td><td><code>clean package</code></td><td><code>project: build</code></td><td><code>clean build -PdisableNative</code></td></tr>
-          <tr><td>Native executable</td><td><code>-Pnative native:compile</code></td><td><code>native: compile</code></td><td><code>nativeCompile</code> (<code>--rerun-tasks</code> when warm)</td></tr>
-          <tr><td>JVM Docker image</td><td><code>clean spring-boot:build-image</code></td><td><code>--clean test docker: build</code></td><td><code>clean bootBuildImage -PdisableNative</code></td></tr>
-          <tr><td>JVM Docker image, Jib</td><td><code>clean test jib:dockerBuild</code></td><td><code>--clean test jib: buildToDocker</code></td><td><code>clean test jibDockerBuild -PdisableNative</code></td></tr>
-          <tr><td>Native Docker image</td><td><code>clean -Pnative spring-boot:build-image</code></td><td><code>--clean test docker: buildNative</code></td><td><code>clean bootBuildImage</code></td></tr>
+          <tr><td>Help (--help)</td><td><code>--help</code></td><td><code>--help</code></td><td><code>--help</code></td><td><code>--help</code></td></tr>
+          <tr><td>Clean</td><td><code>clean</code></td><td><code>--clean</code></td><td><code>clean</code></td><td><code>clean</code></td></tr>
+          <tr><td>Compile</td><td><code>clean compile</code></td><td><code>--clean compile</code></td><td><code>clean compileJava</code></td><td><code>compile</code></td></tr>
+          <tr><td>JAR incl. tests</td><td><code>clean package</code></td><td><code>project: build</code></td><td><code>clean build -PdisableNative</code></td><td><code>test + repackagedJar</code></td></tr>
+          <tr><td>Native executable</td><td><code>-Pnative native:compile</code></td><td><code>native: compile</code></td><td><code>nativeCompile</code> (<code>--rerun-tasks</code> when warm)</td><td><code>native.nativeImage</code></td></tr>
+          <tr><td>JVM Docker image</td><td><code>clean spring-boot:build-image</code></td><td><code>--clean test docker: build</code></td><td><code>clean bootBuildImage -PdisableNative</code></td><td><code>test + docker.build</code></td></tr>
+          <tr><td>JVM Docker image, Jib</td><td><code>clean test jib:dockerBuild</code></td><td><code>--clean test jib: buildToDocker</code></td><td><code>clean test jibDockerBuild -PdisableNative</code></td><td><code>test + jib.build</code></td></tr>
+          <tr><td>Native Docker image</td><td><code>clean -Pnative spring-boot:build-image</code></td><td><code>--clean test docker: buildNative</code></td><td><code>clean bootBuildImage</code></td><td>not supported</td></tr>
         </tbody>
       </table>
     </div>
     <ul class="plain prose note">
-      <li>Commands run in <code>sample-apps/taskboard/</code>, which holds the application, its three build files and their wrappers.</li>
+      <li>Commands run in <code>sample-apps/taskboard/</code>, which holds the application, its four build files and their wrappers.</li>
       <li>JeKa <code>project: build</code> cleans <code>jeka-output/</code>, then compiles, tests and packs the JAR.</li>
       <li>The native executable is built from already compiled classes; the Docker images are built from scratch, tests included.</li>
-      <li><em>Gradle (with daemon)</em> runs the commands as listed: the daemon is Gradle's default, in CI and in the sandbox too, where the first command starts it. <em>Gradle (no daemon)</em>, on the workstation only, adds <code>--no-daemon</code>.</li>
+      <li><em>Gradle (with daemon)</em> runs the commands as listed: the daemon is Gradle's default, in CI and in the sandbox too, where the first command starts it. <em>Gradle (no daemon)</em>, on the workstation only, adds <code>--no-daemon</code>. The same goes for Mill.</li>
+      <li>Mill runs <code>clean</code> after the other tasks of a command, so it is a separate command: untimed on the workstation, part of the step in CI. Mill has no task to build a native image for Linux, hence no native Docker image.</li>
       <li>Plugins: Maven uses <code>spring-boot-maven-plugin</code> and <code>native-maven-plugin</code>; JeKa its
         <code>springboot-plugin</code>, with built-in native and Docker support; Gradle <code>org.springframework.boot</code>
-        and <code>native-gradle-plugin</code>. All three also have a Jib plugin: Google's <code>jib-maven-plugin</code> and
-        <code>com.google.cloud.tools.jib</code>, and JeKa's <code>jib-plugin</code>, all three set explicitly to the base
+        and <code>native-gradle-plugin</code>. Mill uses its <code>SpringBootModule</code>, and <code>mill-contrib-docker</code> for the images (Dockerfile and Jib).
+        The others also have a Jib plugin: Google's <code>jib-maven-plugin</code> and
+        <code>com.google.cloud.tools.jib</code>, and JeKa's <code>jib-plugin</code>. All four are set explicitly to the base
         image <code>eclipse-temurin:25-jre</code>.</li>
       <li><em>JVM Docker image, Jib</em> builds the JVM image without buildpacks nor Dockerfile, layer by layer from the
-        compiled classes, as an alternative to Spring Boot's <code>build-image</code> (and, for JeKa, to its
-        <code>docker: build</code>, which writes a Dockerfile).</li>
+        compiled classes, as an alternative to Spring Boot's <code>build-image</code> (and, for JeKa and Mill, to their
+        Docker build, which writes a Dockerfile).</li>
     </ul>
   </div>
 </section>
@@ -315,10 +319,10 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
   <div class="section-head">
     <div class="label">3 · Result</div>
     <h2 id="h-local">Developer workstation, warm</h2>
-    <p class="prose">Everything is warm: dependencies, wrappers, the Gradle daemon and Docker layers. Each command runs
+    <p class="prose">Everything is warm: dependencies, wrappers, the Gradle and Mill daemons and Docker layers. Each command runs
       twice in a row and the second duration is kept; the first one absorbs one-off costs. Each chart has its own scale.</p>
   </div>
-  <div class="legend" data-legend="maven,jeka,gradle,gradleNd"></div>
+  <div class="legend" data-legend="maven,jeka,gradle,gradleNd,mill,millNd"></div>
   <h3 id="title-local" hidden></h3>
   <div class="multiples" id="chart-local"></div>
   <p class="note" id="note-local"></p>
@@ -352,7 +356,7 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
       by 25 to 45 % from one run to another, so each workflow runs 3 identical jobs on 3 runners and each bar is the
       median, with the min–max range beside it.</p>
   </div>
-  <div class="legend" data-legend="maven,jeka,gradle"></div>
+  <div class="legend" data-legend="maven,jeka,gradle,mill"></div>
   <div class="sub">
     <h3>Global caches</h3>
     <div class="multiples" id="chart-ci-global"></div>
@@ -379,7 +383,7 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
       repeated <span id="session-count">several times</span>, tools in rotating order, and each bar is the median. Output volume is shown beside the
       time, as an agent pays for every line it reads.</p>
   </div>
-  <div class="legend" data-legend="maven,jeka,gradle"></div>
+  <div class="legend" data-legend="maven,jeka,gradle,mill"></div>
   <div class="multiples" id="chart-agent"></div>
   <p class="note" id="note-agent"></p>
   <div class="sub">
@@ -412,7 +416,7 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
     <h2 id="h-size">Image and executable sizes</h2>
     <p class="prose" id="sizes-text"></p>
   </div>
-  <div class="legend" data-legend="maven,jeka,gradle"></div>
+  <div class="legend" data-legend="maven,jeka,gradle,mill"></div>
   <div class="multiples" id="chart-size"></div>
   <div class="table-wrap" id="table-size"></div>
   <p class="note" id="note-size"></p>
@@ -433,7 +437,7 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
         <li><strong>CI</strong>: 3 identical jobs per workflow, median of the GitHub step durations.</li>
         <li><strong>Sandbox</strong>: several sessions per tool, each in a new container, median per step. Output counted
           in lines and bytes.</li>
-        <li><strong>Order</strong>: Maven, then JeKa, then Gradle for each action; rotating order in the sandbox.</li>
+        <li><strong>Order</strong>: Maven, JeKa, Gradle, then Mill for each action; rotating order in the sandbox.</li>
         <li><strong>Smoke tests</strong>: after each build, the JAR, native executable or image is started once and its
           REST and GraphQL API called, outside the timing. <span id="smoke-result"></span></li>
       </ul>
@@ -445,6 +449,8 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
           <code>JEKA_JDK_HOME</code>): locally the one the bench tasks' JeKa provisions, in CI the runner's.</li>
         <li>JeKa uses its native dependency engine (the default since 0.11.75), which resolves as Maven does, without Ivy.</li>
         <li>Warm Gradle native builds need <code>--rerun-tasks</code>, otherwise the second run is up to date and measures nothing.</li>
+        <li>Mill's build sets the same reachability metadata and classpath order (application first) as the other tools' defaults:
+          without them, its native executable and Jib image did not serve GraphQL.</li>
         <li>No tool benefits from an image pulled by another: base images are wiped (zero cache) or pulled up front (global caches),
           Jib's own base image cache included.</li>
       </ul>
@@ -491,6 +497,10 @@ pre code { background: none; padding: 0; font-size: inherit; color: var(--ink-2)
     <div>
       <h4>Gradle · <code>build.gradle</code></h4>
       <pre><code class="language-groovy" data-file="build.gradle"></code></pre>
+    </div>
+    <div>
+      <h4>Mill · <code>build.mill</code></h4>
+      <pre><code class="language-scala" data-file="build.mill"></code></pre>
     </div>
   </div>
 </section>
@@ -549,6 +559,7 @@ cd benchmark-jeka-maven-gradle
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/groovy.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/properties.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/scala.min.js"></script>
 <script>
 // Renders data.json (figures, generated by ./jeka bench: report) and report-notes.json (hand-written text).
 (function () {
@@ -556,10 +567,13 @@ cd benchmark-jeka-maven-gradle
     maven:    { name: "Maven",  color: "var(--maven)" },
     jeka:     { name: "JeKa",   color: "var(--jeka)" },
     gradle:   { name: "Gradle (with daemon)", tool: "Gradle", color: "var(--gradle)" },
-    gradleNd: { name: "Gradle (no daemon)", color: "var(--gradle-nd)" }
+    gradleNd: { name: "Gradle (no daemon)", color: "var(--gradle-nd)" },
+    mill:     { name: "Mill (with daemon)", tool: "Mill", color: "var(--mill)" },
+    millNd:   { name: "Mill (no daemon)", color: "var(--mill-nd)" }
   };
-  const K3 = ["maven", "jeka", "gradle"];
-  const K4 = ["maven", "jeka", "gradle", "gradleNd"];
+  // Every tool, then every series of the workstation (the daemon ones also without their daemon)
+  const ALL_TOOLS = ["maven", "jeka", "gradle", "mill"];
+  const ALL_SERIES = ["maven", "jeka", "gradle", "gradleNd", "mill", "millNd"];
   const ACTIONS = { "help": "Help (--help)", "clean": "Clean", "compile": "Compile", "jar": "JAR incl. tests", "native": "Native executable",
     "docker-jvm": "JVM Docker image", "docker-jib": "JVM Docker image, Jib", "docker-native": "Native Docker image" };
   const LOCAL_ORDER = ["help", "clean", "compile", "jar", "native", "docker-jvm", "docker-jib", "docker-native"];
@@ -591,13 +605,15 @@ cd benchmark-jeka-maven-gradle
 
   function render(data, notes) {
     const c = data.campaign, v = c.versions, L = data.local, A = data.agent, CI = data.ci || {};
+    // The tools of this campaign: Mill is in the report since the campaign that first measured it
+    const tools = ALL_TOOLS.filter(k => A.runs.some(r => r.tool === k));
     const date = longDate(c.date);
 
     // Header and footer
     $("kicker").textContent = "JeKa project · Benchmark report · Campaign " + c.date.slice(0, 7);
     $("meta").innerHTML = "";
     [["Measured", date], ["Java", v.java + " (GraalVM)"], ["Spring Boot", v.springBoot], ["Maven", v.maven],
-     ["JeKa", v.jeka], ["Gradle", v.gradle]].forEach(([k, val]) => {
+     ["JeKa", v.jeka], ["Gradle", v.gradle], ["Mill", v.mill]].filter(x => x[1]).forEach(([k, val]) => {
       const s = el("span"); s.append(el("strong", null, k), document.createTextNode(" " + val)); $("meta").append(s);
     });
     const src = el("span"); src.innerHTML = '<strong>Sources</strong> <a href="' + REPO + '" target="_blank" rel="noopener">jeka-dev/benchmark-jeka-maven-gradle</a>';
@@ -631,14 +647,14 @@ cd benchmark-jeka-maven-gradle
     const sessions = [...new Set(A.runs.map(r => r.run))].sort();
     const agent = Object.keys(STEPS).filter(id => A.runs.some(r => r.step === id)).map(id => {
       const val = {};
-      K3.forEach(k => {
+      tools.forEach(k => {
         const rows = A.runs.filter(r => r.tool === k && r.step === id), s = rows.map(r => r.seconds);
         val[k] = { med: median(s), min: Math.min(...s), max: Math.max(...s), lines: median(rows.map(r => r.lines)), bytes: median(rows.map(r => r.bytes)) };
       });
       return [id, STEPS[id], val];
     });
     const session = {};
-    K3.forEach(k => {
+    tools.forEach(k => {
       const per = sessions.map(n => A.runs.filter(r => r.tool === k && r.run === n));
       const sum = f => per.map(rs => rs.reduce((a, r) => a + f(r), 0));
       const secs = sum(r => r.seconds);
@@ -650,16 +666,16 @@ cd benchmark-jeka-maven-gradle
     const findings = [];
     const tile = (label, value, tool, text) => findings.push({ label, value, tool, text });
     const cold = step("test-cold");
-    if (cold) { const m = Object.fromEntries(K3.map(k => [k, cold[k].med])), b = fastest(m, K3);
-      tile("Cold start, AI sandbox", dur(m[b], 1), TOOLS[b].name, "First test run in a new container: " + others(m, K3, b, x => dur(x, 1)) + "."); }
-    if (ciZero["docker-jvm"]) { const m = Object.fromEntries(K3.map(k => [k, ciZero["docker-jvm"][k][0]])), b = fastest(m, K3);
-      tile("JVM image, no cache (CI)", Math.round(m[b]) + " s", TOOLS[b].name, others(m, K3, b, x => Math.round(x) + " s") + "."); }
+    if (cold) { const m = Object.fromEntries(tools.map(k => [k, cold[k].med])), b = fastest(m, tools);
+      tile("Cold start, AI sandbox", dur(m[b], 1), TOOLS[b].name, "First test run in a new container: " + others(m, tools, b, x => dur(x, 1)) + "."); }
+    if (ciZero["docker-jvm"]) { const ks = tools.filter(k => has(ciZero["docker-jvm"], k)), m = Object.fromEntries(ks.map(k => [k, ciZero["docker-jvm"][k][0]])), b = fastest(m, ks);
+      tile("JVM image, no cache (CI)", Math.round(m[b]) + " s", TOOLS[b].name, others(m, ks, b, x => Math.round(x) + " s") + "."); }
     const edit = step("test-edit");
-    if (edit) { const m = Object.fromEntries(K3.map(k => [k, edit[k].med])), b = fastest(m, K3);
-      tile("Edit-and-test loop", dur(m[b], 1), TOOLS[b].name, "Tests after editing one class: " + others(m, K3, b, x => dur(x, 1)) + "."); }
-    { const m = Object.fromEntries(K3.map(k => [k, session[k].bytes])), b = fastest(m, K3);
+    if (edit) { const m = Object.fromEntries(tools.map(k => [k, edit[k].med])), b = fastest(m, tools);
+      tile("Edit-and-test loop", dur(m[b], 1), TOOLS[b].name, "Tests after editing one class: " + others(m, tools, b, x => dur(x, 1)) + "."); }
+    { const m = Object.fromEntries(tools.map(k => [k, session[k].bytes])), b = fastest(m, tools);
       tile("Output read by an agent", "≈ " + tokens(m[b]), "tokens, " + TOOLS[b].name,
-        "Build output of a whole " + agent.length + "-step sandbox session: " + others(m, K3, b, x => "≈ " + tokens(x)) + "."); }
+        "Build output of a whole " + agent.length + "-step sandbox session: " + others(m, tools, b, x => "≈ " + tokens(x)) + "."); }
     findings.forEach((f, i) => {
       const box = el("div", "finding"); box.append(el("div", "label", f.label));
       const fig = el("div", "figure num", f.value + " "); fig.append(el("small", null, f.tool)); box.append(fig);
@@ -696,12 +712,12 @@ cd benchmark-jeka-maven-gradle
     // One workstation (macOS or Windows): charts and note; returns its actions and tools, for its table.
     function workstation(Ld, m, id) {
       const actions = LOCAL_ORDER.filter(a => m[a] && Object.values(m[a]).some(x => x[1] != null));
-      const tools = K4.filter(k => actions.some(a => m[a][k]));
+      const tools = ALL_SERIES.filter(k => actions.some(a => m[a][k]));
       fill("chart-" + id, actions.map(a => chart(ACTIONS[a], tools.filter(k => has(m[a], k) && m[a][k][1] != null).map(k => ({ key: k, value: m[a][k][1], label: dur(m[a][k][1], 2),
         tip: TOOLS[k].name + " · " + ACTIONS[a] + ": " + dur(m[a][k][1], 2) + " (second run); first run " + dur(m[a][k][0], 2) })))));
       $("note-" + id).innerHTML = [Ld.machine, "Wall-clock time of the second run, measured with <code>./jeka bench: local</code> on " +
         longDate(Ld.date) + (Ld.time ? " at " + Ld.time : "") + (notes.localConditions ? ", " + notes.localConditions : "")].filter(Boolean).join(". ") +
-        (Ld.jeka && (Ld.jeka !== v.jeka || Ld.maven !== v.maven || Ld.gradle !== v.gradle) ? ". Tool versions: Maven " + Ld.maven + ", JeKa " + Ld.jeka + ", Gradle " + Ld.gradle : "") + ".";
+        (Ld.jeka && (Ld.jeka !== v.jeka || Ld.maven !== v.maven || Ld.gradle !== v.gradle || Ld.mill !== v.mill) ? ". Tool versions: Maven " + Ld.maven + ", JeKa " + Ld.jeka + ", Gradle " + Ld.gradle + (Ld.mill ? ", Mill " + Ld.mill : "") : "") + ".";
       return { actions, tools };
     }
     const { actions: localActions, tools: localTools } = workstation(L, local, "local");
@@ -714,7 +730,7 @@ cd benchmark-jeka-maven-gradle
       if (missing.length) $("note-windows").innerHTML += " Not measured on Windows: " + missing.map(a => ACTIONS[a]).join(", ") + ".";
     }
 
-    const ciRows = (a, val) => K3.filter(k => val[k]).map(k => ({ key: k, value: val[k][0], label: dur(val[k][0], 0), range: Math.round(val[k][1]) + "–" + Math.round(val[k][2]),
+    const ciRows = (a, val) => tools.filter(k => val[k]).map(k => ({ key: k, value: val[k][0], label: dur(val[k][0], 0), range: Math.round(val[k][1]) + "–" + Math.round(val[k][2]),
       tip: TOOLS[k].name + " · " + ACTIONS[a] + ": median " + dur(val[k][0], 0) + ", min " + Math.round(val[k][1]) + " s, max " + Math.round(val[k][2]) + " s" }));
     fill("chart-ci-global", CI_ORDER.filter(a => ciGlobal[a]).map(a => chart(ACTIONS[a], ciRows(a, ciGlobal[a]), 170)));
     fill("chart-ci-zero", CI_ORDER.filter(a => ciZero[a]).map(a => chart(ACTIONS[a], ciRows(a, ciZero[a]), 170)));
@@ -722,58 +738,58 @@ cd benchmark-jeka-maven-gradle
     $("note-ci").innerHTML = "Runs " + runLinks("global-caches") + " (global caches) and " + runLinks("zero-cache") +
       " (zero cache). Median of the GitHub step durations over the " + ((CI["global-caches"] || {}).jobs || "") + " jobs of each run, read with <code>./jeka bench: ciReport</code>.";
 
-    fill("chart-agent", agent.map(([id, label, val]) => chart(label, K3.map(k => ({
+    fill("chart-agent", agent.map(([id, label, val]) => chart(label, tools.map(k => ({
       key: k, value: val[k].med, label: dur(val[k].med, 1) + " · " + fmtInt(val[k].lines) + " lines",
       tip: TOOLS[k].name + " · " + label + ": median " + fix(val[k].med, 2) + " s (" + fix(val[k].min, 2) + "–" + fix(val[k].max, 2) + " s), " + fmtInt(val[k].lines) + " lines, " + bytes(val[k].bytes)
     })), 160)));
     fill("chart-session", [
-      chart("Time, " + agent.length + " steps", K3.map(k => ({ key: k, value: session[k].med, label: dur(session[k].med, 1),
+      chart("Time, " + agent.length + " steps", tools.map(k => ({ key: k, value: session[k].med, label: dur(session[k].med, 1),
         range: fix(session[k].min, 1) + "–" + fix(session[k].max, 1), tip: TOOLS[k].name + " · whole session: median " + fix(session[k].med, 2) + " s" }))),
-      chart("Output read, " + agent.length + " steps", K3.map(k => ({ key: k, value: session[k].bytes, label: bytes(session[k].bytes) + " · ≈ " + tokens(session[k].bytes) + " tokens",
+      chart("Output read, " + agent.length + " steps", tools.map(k => ({ key: k, value: session[k].bytes, label: bytes(session[k].bytes) + " · ≈ " + tokens(session[k].bytes) + " tokens",
         tip: TOOLS[k].name + " · whole session: " + fmtInt(session[k].lines) + " lines, " + bytes(session[k].bytes) + ", ≈ " + tokens(session[k].bytes) + " tokens" })), 200)
     ]);
     // Typical test loop: 1 cold test run, LOOP.edits edit-and-test cycles, LOOP.singles single-class runs.
     if (cold && edit && step("test-single")) {
       const single = step("test-single"), quiet = step("test-quiet");
       const loopBytes = (k, cycle) => cold[k].bytes + LOOP.edits * cycle + LOOP.singles * single[k].bytes;
-      const def = Object.fromEntries(K3.map(k => [k, loopBytes(k, edit[k].bytes)]));
-      const q = quiet ? Object.fromEntries(K3.map(k => [k, loopBytes(k, quiet[k].bytes)])) : null;
+      const def = Object.fromEntries(tools.map(k => [k, loopBytes(k, edit[k].bytes)]));
+      const q = quiet ? Object.fromEntries(tools.map(k => [k, loopBytes(k, quiet[k].bytes)])) : null;
       $("loop-text").innerHTML = "A typical agent task: one first <code>test</code> run, then " + LOOP.edits +
         " cycles of editing code and running all tests, and " + LOOP.singles + " runs of a single test class. The agent reads the whole output of each command into its context.";
-      const loopChart = (title, m) => chart(title, K3.map(k => ({ key: k, value: m[k], label: "≈ " + tokens(m[k]) + " tokens",
+      const loopChart = (title, m) => chart(title, tools.map(k => ({ key: k, value: m[k], label: "≈ " + tokens(m[k]) + " tokens",
         tip: TOOLS[k].name + " · " + title + ": " + bytes(m[k]) + ", ≈ " + tokens(m[k]) + " tokens" })), 150);
       fill("chart-loop", [loopChart("Default output", def), ...(q ? [loopChart("Quiet flag on full test runs", q)] : [])]);
       $("note-loop").innerHTML = "Computed from the step medians above: cold run + " + LOOP.edits + " × <em>test after editing one class</em> + " +
         LOOP.singles + " × <em>one test class</em>" + (q ? "; the quiet variant uses the <em>test, quiet flag</em> output for the " + LOOP.edits + " cycles" : "") +
         ". About 4 bytes per token; actual counts depend on the model's tokenizer. Tokens are counted once, as read; an agent that keeps them in its context pays for them again on every later turn.";
       const tok = vals => { const min = Math.min(...vals); return vals.map(b => ({ t: "≈ " + tokens(b), best: b === min })); };
-      table("table-loop", ["Tokens", "Maven", "JeKa", TOOLS.gradle.name], [
-        ["First test run", ...tok(K3.map(k => cold[k].bytes))],
-        ["Each edit-and-test cycle", ...tok(K3.map(k => edit[k].bytes))],
-        ...(quiet ? [["Each cycle, quiet flag", ...tok(K3.map(k => quiet[k].bytes))]] : []),
-        ["Each single-class run", ...tok(K3.map(k => single[k].bytes))],
-        ["Whole loop", ...tok(K3.map(k => def[k]))],
-        ...(q ? [["Whole loop, quiet flag", ...tok(K3.map(k => q[k]))]] : [])]);
+      table("table-loop", ["Tokens", ...tools.map(k => TOOLS[k].name)], [
+        ["First test run", ...tok(tools.map(k => cold[k].bytes))],
+        ["Each edit-and-test cycle", ...tok(tools.map(k => edit[k].bytes))],
+        ...(quiet ? [["Each cycle, quiet flag", ...tok(tools.map(k => quiet[k].bytes))]] : []),
+        ["Each single-class run", ...tok(tools.map(k => single[k].bytes))],
+        ["Whole loop", ...tok(tools.map(k => def[k]))],
+        ...(q ? [["Whole loop, quiet flag", ...tok(tools.map(k => q[k]))]] : [])]);
     }
     $("session-count").textContent = sessions.length + " times";
     $("note-agent").innerHTML = "Median of " + sessions.length + " sessions, measured with <code>./jeka bench: agent</code> on " + longDate(A.date) +
       (A.commit ? ', commit <span class="num">' + A.commit.split(" ")[0] + "</span>" : "") +
-      ". The edit adds a private method to <code>CommentService</code>; the single test class is <code>CommentServiceTest</code>; the quiet flag is <code>-q</code> for all three tools.";
+      ". The edit adds a private method to <code>CommentService</code>; the single test class is <code>CommentServiceTest</code>; the quiet flag is <code>-q</code>" + (tools.includes("mill") ? ", except for Mill, which has none (<code>--ticker false</code> only removes its progress lines)" : "") + ".";
 
     // Sizes
     const img = L.images || {}, bin = L.nativeBinaries || {};
     const IMAGES = ["docker-jvm", "docker-jib", "docker-native"], IMAGE_NAMES = { "docker-jvm": " JVM", "docker-jib": " JVM, Jib", "docker-native": " native" };
     const sizeRows = [...IMAGES.map(a => [a, ACTIONS[a], k => (img[k] || {})[a]]), ["binary", "Native executable", k => bin[k]]]
-      .filter(([, , f]) => K3.filter(k => f(k) != null).length >= 2);
-    fill("chart-size", sizeRows.map(([, what, f]) => chart(what, K3.filter(k => f(k) != null).map(k => ({ key: k, who: toolName(k), value: f(k), label: Math.round(f(k)) + " MB", tip: toolName(k) + " · " + what + ": " + Math.round(f(k)) + " MB" })), 90)));
+      .filter(([, , f]) => tools.filter(k => f(k) != null).length >= 2);
+    fill("chart-size", sizeRows.map(([, what, f]) => chart(what, tools.filter(k => f(k) != null).map(k => ({ key: k, who: toolName(k), value: f(k), label: Math.round(f(k)) + " MB", tip: toolName(k) + " · " + what + ": " + Math.round(f(k)) + " MB" })), 90)));
     const base = notes.baseImages || {};
     const sz = el("table");
     const unpackedSizes = L.imageSizeKind === "unpacked", zip = L.imagesCompressed || {}, dock = L.imagesDocker || {};
     sz.innerHTML = '<thead><tr><th>Image</th><th class="r">' + (unpackedSizes ? "Unpacked" : "Size") + "</th>" +
       (unpackedSizes ? '<th class="r">Compressed</th><th class="r">Docker reports</th>' : "") + "<th>Base image</th></tr></thead>";
     const szb = el("tbody");
-    const minOf = a => Math.min(...K3.map(k => (img[k] || {})[a]).filter(x => x != null));
-    K3.forEach(k => {
+    const minOf = a => Math.min(...tools.map(k => (img[k] || {})[a]).filter(x => x != null));
+    tools.forEach(k => {
       IMAGES.forEach(a => { const s = (img[k] || {})[a], min = minOf(a); if (s == null) return;
         const tr = el("tr"); tr.append(el("td", null, toolName(k) + IMAGE_NAMES[a]),
           el("td", "r num" + (s === min ? " best" : ""), Math.round(s) + " MB"));
@@ -813,11 +829,12 @@ cd benchmark-jeka-maven-gradle
 
     // Legends
     document.querySelectorAll("[data-legend]").forEach(l => l.dataset.legend.split(",").forEach(k => {
-      if (k === "gradleNd" && !localTools.includes(k)) return;
+      if (!localTools.includes(k)) return;
       const s = el("span"), sw = el("i", "swatch"); sw.style.background = TOOLS[k].color; s.append(sw, document.createTextNode(TOOLS[k].name)); l.append(s);
     }));
 
     // Tables
+    const initials = tools.map(k => TOOLS[k].name[0] + (k === "maven" ? "v" : k === "mill" ? "l" : "")).join(" / ");
     const cells = (values, fmt) => { const min = Math.min(...values.filter(x => x != null));
       return values.map(x => x == null ? { t: "–" } : { t: fmt(x), best: x === min }); };
     function table(host, head, rows, caption, note) {
@@ -828,7 +845,7 @@ cd benchmark-jeka-maven-gradle
         cs.forEach(cl => row.append(el("td", cl.plain ? null : "r num" + (cl.best ? " best" : "") + (cl.dim ? " dim" : ""), cl.t))); tb.append(row); });
       t.append(tb); const h = typeof host === "string" ? $(host) : host; h.append(t); if (note) h.append(el("p", "note", note));
     }
-    const localTable = (host, m, actions, tools) => table(host, ["Action", ...tools.map(k => TOOLS[k].name.replace("Gradle (no daemon)", "No daemon")), ...tools.map(k => TOOLS[k].name.replace("Gradle (no daemon)", "No daemon") + " 1st")],
+    const localTable = (host, m, actions, tools) => table(host, ["Action", ...tools.map(k => TOOLS[k].name), ...tools.map(k => TOOLS[k].name + " 1st")],
       actions.map(a => [ACTIONS[a], ...cells(tools.map(k => has(m[a], k) ? m[a][k][1] : null), s => dur(s, 2)),
         ...tools.map(k => ({ t: has(m[a], k) && m[a][k][0] != null ? dur(m[a][k][0], 2) : "–", dim: true }))]),
       null, "● fastest second run. First runs, in grey, are for reference only.");
@@ -846,7 +863,7 @@ cd benchmark-jeka-maven-gradle
       host.hidden = false;
       host.append(el("h3", null, "CPU and memory"));
       const gb = mb => mb >= 1000 ? fix(mb / 1024, 1) + " GB" : Math.round(mb) + " MB";
-      const name = k => TOOLS[k].name.replace("Gradle (no daemon)", "No daemon");
+      const name = k => TOOLS[k].name;
       table(host, ["Action", ...tools.map(name)], rows.map(a => [ACTIONS[a], ...cells(tools.map(k => get(a, k) ? get(a, k).cpu : null),
         x => fix(x, x < 10 ? 1 : 0) + " s")]).map((row, i) => { const a = rows[i];
         tools.forEach((k, j) => { const r = get(a, k); if (r && r.seconds > 0) row[j + 1].t += " · " + fix(r.cpu / r.seconds, 1) + " cores"; });
@@ -854,35 +871,35 @@ cd benchmark-jeka-maven-gradle
       table(host, ["Action", ...tools.map(name)], rows.map(a => [ACTIONS[a], ...cells(tools.map(k => get(a, k) ? get(a, k).memory : null), gb)]),
         "Peak memory of the second run, above the memory in use before it",
         "● lowest. Measured machine-wide every half second" + (Ld.cores ? " on " + Ld.cores + " logical cores" : "") +
-        ", so the Gradle daemon, forked test JVMs, native-image and the Docker VM count; what the machine used just before the command is subtracted. Shorter actions are left out: background activity distorts their figures." +
+        ", so the daemons, forked test JVMs, native-image and the Docker VM count; what the machine used just before the command is subtracted. Shorter actions are left out: background activity distorts their figures." +
         (Ld.gradleDaemonMb != null ? " Memory held before the command is not counted: the resident Gradle daemon freed " + gb(Ld.gradleDaemonMb) +
-          " when stopped at the end of the campaign." : ""));
+          (Ld.millDaemonMb != null ? ", and the Mill daemon " + gb(Ld.millDaemonMb) + "," : "") + " when stopped at the end of the campaign." : ""));
     }
     resources(L, "local", localActions, localTools);
     if (W) resources(W, "windows", winView.actions, winView.tools);
     const ciActions = CI_ORDER.filter(a => ciGlobal[a] && ciZero[a]);
-    table("table-ci", ["Action", "Global · Maven", "Global · JeKa", "Global · " + TOOLS.gradle.name, "Zero · Maven", "Zero · JeKa", "Zero · " + TOOLS.gradle.name],
+    table("table-ci", ["Action", ...tools.map(k => "Global · " + TOOLS[k].name), ...tools.map(k => "Zero · " + TOOLS[k].name)],
       ciActions.map(a => { const g = ciGlobal[a], z = ciZero[a];
-        const gc = cells(K3.map(k => has(g, k) ? g[k][0] : null), s => Math.round(s) + " s"), zc = cells(K3.map(k => has(z, k) ? z[k][0] : null), s => Math.round(s) + " s");
-        K3.forEach((k, j) => { if (has(g, k)) gc[j].t += " (" + Math.round(g[k][1]) + "–" + Math.round(g[k][2]) + ")";
+        const gc = cells(tools.map(k => has(g, k) ? g[k][0] : null), s => Math.round(s) + " s"), zc = cells(tools.map(k => has(z, k) ? z[k][0] : null), s => Math.round(s) + " s");
+        tools.forEach((k, j) => { if (has(g, k)) gc[j].t += " (" + Math.round(g[k][1]) + "–" + Math.round(g[k][2]) + ")";
           if (has(z, k)) zc[j].t += " (" + Math.round(z[k][1]) + "–" + Math.round(z[k][2]) + ")"; });
         return [ACTIONS[a], ...gc, ...zc]; }), "Median (min–max), seconds", "● fastest of its pipeline.");
-    table("table-ci", ["Action", "Maven", "JeKa", TOOLS.gradle.name], ciActions.map(a => [ACTIONS[a], ...K3.map(k => {
+    table("table-ci", ["Action", ...tools.map(k => TOOLS[k].name)], ciActions.map(a => [ACTIONS[a], ...tools.map(k => {
       if (!has(ciZero[a], k) || !has(ciGlobal[a], k)) return { t: "–" };
       const z = ciZero[a][k][0], g = ciGlobal[a][k][0]; return { t: Math.round(z - g) + " s (" + Math.round(100 * (z - g) / z) + " %)" }; })]),
       "Time saved by the global caches (zero cache minus global caches, medians)");
-    table("table-agent", ["Step", "Maven", "JeKa", TOOLS.gradle.name, "Lines M / J / G", "Bytes M / J / G"],
-      [...agent.map(([, label, val]) => [label, ...cells(K3.map(k => val[k].med), x => fix(x, 2) + " s"),
-        { t: K3.map(k => fmtInt(val[k].lines)).join(" / ") }, { t: K3.map(k => bytes(val[k].bytes)).join(" / ") }]),
-       ["whole session", ...cells(K3.map(k => session[k].med), x => fix(x, 2) + " s"),
-        { t: K3.map(k => fmtInt(session[k].lines)).join(" / ") }, { t: K3.map(k => bytes(session[k].bytes)).join(" / ") }]],
+    table("table-agent", ["Step", ...tools.map(k => TOOLS[k].name), "Lines " + initials, "Bytes " + initials],
+      [...agent.map(([, label, val]) => [label, ...cells(tools.map(k => val[k].med), x => fix(x, 2) + " s"),
+        { t: tools.map(k => fmtInt(val[k].lines)).join(" / ") }, { t: tools.map(k => bytes(val[k].bytes)).join(" / ") }]),
+       ["whole session", ...cells(tools.map(k => session[k].med), x => fix(x, 2) + " s"),
+        { t: tools.map(k => fmtInt(session[k].lines)).join(" / ") }, { t: tools.map(k => bytes(session[k].bytes)).join(" / ") }]],
       "Median of " + sessions.length + " sessions", "● fastest of its step.");
-    table("table-agent-raw", ["Step", ...K3.flatMap(k => sessions.map(n => TOOLS[k].name + " #" + n))],
-      agent.map(([id, label]) => [label, ...K3.flatMap(k => sessions.map(n => { const r = A.runs.find(x => x.tool === k && x.run === n && x.step === id); return { t: r ? r.seconds.toFixed(2) : "–" }; }))]),
+    table("table-agent-raw", ["Step", ...tools.flatMap(k => sessions.map(n => TOOLS[k].name + " #" + n))],
+      agent.map(([id, label]) => [label, ...tools.flatMap(k => sessions.map(n => { const r = A.runs.find(x => x.tool === k && x.run === n && x.step === id); return { t: r ? r.seconds.toFixed(2) : "–" }; }))]),
       "Every session, seconds");
 
     // Verdict matrix
-    const winners = (vals, d, keys = K3) => { const r = keys.map(k => +fix(vals[k], d)), min = Math.min(...r); return keys.filter((k, i) => r[i] === min); };
+    const winners = (vals, d, keys = tools) => { const r = keys.map(k => +fix(vals[k], d)), min = Math.min(...r); return keys.filter((k, i) => r[i] === min); };
     const chipCell = keys => { const td = el("td");
       if (!keys) { td.append(el("span", "dim", "not measured")); return td; }
       keys.forEach(k => { const ch = el("span", "chip"), i = el("i"); i.style.background = TOOLS[k].color; ch.append(i, document.createTextNode(TOOLS[k].name)); td.append(ch); });
@@ -892,17 +909,17 @@ cd benchmark-jeka-maven-gradle
     const vb = el("tbody");
     LOCAL_ORDER.forEach(a => {
       const srcs = [local[a], win && win[a], ciGlobal[a], ciZero[a]].filter(Boolean); if (!srcs.length) return;
-      const absent = K3.filter(k => !srcs.some(s => has(s, k)));   // a tool not measured for it: say so, the winner is among the others
+      const absent = tools.filter(k => !srcs.some(s => has(s, k)));   // a tool not measured for it: say so, the winner is among the others
       const tr = el("tr"), label = el("td", null, ACTIONS[a]); tr.append(label);
-      if (absent.length) label.append(el("span", "note", " (no " + absent.map(k => TOOLS[k].name).join(", ") + ")"));
-      const pick = (src, f, d) => { const ks = K3.filter(k => has(src, k));
+      if (absent.length) label.append(el("span", "note", " (no " + absent.map(toolName).join(", ") + ")"));
+      const pick = (src, f, d) => { const ks = tools.filter(k => has(src, k));
         return ks.length >= 2 ? winners(Object.fromEntries(ks.map(k => [k, f(src[k])])), d, ks) : null; };
       tr.append(chipCell(pick(local[a], x => x[1], 1)), ...(W ? [chipCell(pick(win[a], x => x[1], 1))] : []),
         chipCell(pick(ciGlobal[a], x => x[0], 0)), chipCell(pick(ciZero[a], x => x[0], 0)));
       vb.append(tr);
     });
     const sr = el("tr"); sr.append(el("td", null, "AI sandbox, whole session"));
-    const sc = chipCell(winners(Object.fromEntries(K3.map(k => [k, session[k].med])), 1)); sc.colSpan = W ? 4 : 3;
+    const sc = chipCell(winners(Object.fromEntries(tools.map(k => [k, session[k].med])), 1)); sc.colSpan = W ? 4 : 3;
     if (notes.sessionVerdict) sc.append(el("span", "note", notes.sessionVerdict));
     sr.append(sc); vb.append(sr); vt.append(vb); $("verdict").append(vt);
 
@@ -914,24 +931,24 @@ cd benchmark-jeka-maven-gradle
     const P = data.previous;
     if (P) {
       const pv = P.versions || {};
-      $("previous-text").innerHTML = "Java " + pv.java + ", Spring Boot " + pv.springBoot + ", Maven " + pv.maven + ", JeKa " + pv.jeka + ", Gradle " + pv.gradle + ". " +
+      $("previous-text").innerHTML = "Java " + pv.java + ", Spring Boot " + pv.springBoot + ", Maven " + pv.maven + ", JeKa " + pv.jeka + ", Gradle " + pv.gradle + (pv.mill ? ", Mill " + pv.mill : "") + ". " +
         (P.note ? "<strong>" + P.note + "</strong>" : "");
       const host = $("previous-tables"), grid = el("div", "prev-grid"); host.append(grid);
       const box = () => { const d = el("div", "table-wrap"); grid.append(d); return d; };
       const pTable = (title, m, tools, d) => {
         const acts = LOCAL_ORDER.filter(a => m[a]); const ts = tools.filter(k => acts.some(a => m[a][k] != null));
-        table(box(), ["Action", ...ts.map(k => TOOLS[k].name.replace("Gradle (no daemon)", "No daemon"))],
+        table(box(), ["Action", ...ts.map(k => TOOLS[k].name)],
           acts.map(a => [ACTIONS[a], ...ts.map(k => ({ t: m[a][k] != null ? dur(m[a][k], d == null ? 2 : d) : "–" }))]), title);
       };
-      if (P.local) pTable("Workstation, warm" + (P.localMachine ? " (" + P.localMachine + ")" : ""), P.local, K4);
-      if (P.windows && P.windows.local) pTable("Windows workstation, warm" + (P.windows.machine ? " (" + P.windows.machine + ")" : ""), P.windows.local, K4);
+      if (P.local) pTable("Workstation, warm" + (P.localMachine ? " (" + P.localMachine + ")" : ""), P.local, ALL_SERIES);
+      if (P.windows && P.windows.local) pTable("Windows workstation, warm" + (P.windows.machine ? " (" + P.windows.machine + ")" : ""), P.windows.local, ALL_SERIES);
       Object.entries(P.ci || {}).forEach(([wf, m]) => pTable("GitHub Actions, " + wf.replace("-", " "), Object.fromEntries(Object.entries(m).map(([a, t]) =>
-        [a, Object.fromEntries(Object.entries(t).map(([k, x]) => [k, Math.round(x)]))])), K3, 0));
+        [a, Object.fromEntries(Object.entries(t).map(([k, x]) => [k, Math.round(x)]))])), tools, 0));
       if (P.images) {
         const b = P.baseImages || {};
-        table(box(), ["Image", "JVM", "Native", { t: "Base images", left: true }], K3.filter(k => P.images[k]).map(k => [toolName(k),
-          { t: Math.round(P.images[k]["docker-jvm"]) + " MB" }, { t: Math.round(P.images[k]["docker-native"]) + " MB" },
-          { t: b[k] ? [...new Set([b[k]["docker-jvm"], b[k]["docker-native"]])].join(", ") : "", plain: true }]),
+        table(box(), ["Image", "JVM", "Native", { t: "Base images", left: true }], tools.filter(k => P.images[k]).map(k => [toolName(k),
+          ...["docker-jvm", "docker-native"].map(a => ({ t: P.images[k][a] != null ? Math.round(P.images[k][a]) + " MB" : "–" })),
+          { t: b[k] ? [...new Set([b[k]["docker-jvm"], b[k]["docker-native"]].filter(Boolean))].join(", ") : "", plain: true }]),
           "Image sizes" + (P.imageSizeKind === "unpacked" ? " (unpacked)" : P.imageStore ? " (as reported by Docker, " + P.imageStore + " image store)" : ""));
       }
       $("previous-details").hidden = false;
