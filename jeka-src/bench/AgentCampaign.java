@@ -16,16 +16,16 @@ import java.util.Set;
 
 /**
  * "Fresh sandbox" benchmark: what an AI coding agent experiences.
- * Each tool runs in its own new container (JDK 25, curl, unzip, git; no Maven/Gradle/JeKa cache, no daemon,
+ * Each tool runs in its own new container (JDK 25, curl, unzip, git; no Maven/Gradle/JeKa/Mill cache, no daemon,
  * no Docker), on the committed application (git HEAD of the application folder). Inside it, the agent loop is replayed:
  *   1. test-cold     first `test` of the session (wrapper, dependencies, compile, all tests)
  *   2. test-rerun    same command again, nothing changed
  *   3. test-edit     `test` after a small change in one service class
  *   4. test-single   one test class only
- *   5. test-quiet    same as test-rerun with the tool's quiet flag
+ *   5. test-quiet    same as test-rerun with the tool's quiet flag (Mill has none: its progress ticker is turned off)
  * For each step: wall-clock seconds and output volume (lines, bytes) since agents read the whole output.
  * The whole session is repeated in new containers (tools in rotating order), and the summary reports the median of
- * each step, with min and max. The host caches (~/.m2, ~/.gradle, ~/.jeka) are never touched.
+ * each step, with min and max. The host caches (~/.m2, ~/.gradle, ~/.jeka, Coursier) are never touched.
  */
 final class AgentCampaign {
 
@@ -35,7 +35,7 @@ final class AgentCampaign {
             FROM %s
             RUN apt-get update && apt-get install -y --no-install-recommends curl unzip git && rm -rf /var/lib/apt/lists/*
             """.formatted(BASE_IMAGE);
-    private static final List<String> TOOLS = List.of("maven", "jeka", "gradle");
+    private static final List<String> TOOLS = List.of("maven", "jeka", "gradle", "mill");
 
     /** Script run inside the container, as an agent would: one shell session, commands one after another. */
     private static final String INNER = """
@@ -47,6 +47,7 @@ final class AgentCampaign {
               maven)  T="./mvnw test";                    S="./mvnw test -Dtest=CommentServiceTest";              Q="./mvnw -q test" ;;
               jeka)   T="./jeka test";                    S="./jeka project: test.includePatterns=.*CommentServiceTest test"; Q="./jeka -q test" ;;
               gradle) T="./gradlew test -PdisableNative"; S="./gradlew test -PdisableNative --tests *CommentServiceTest"; Q="./gradlew -q test -PdisableNative" ;;
+              mill)   T="./mill test";                    S="./mill test.testOnly *CommentServiceTest";           Q="./mill --ticker false test" ;;
             esac
 
             step() { # name command
@@ -110,8 +111,8 @@ final class AgentCampaign {
         System.out.print(env);
 
         for (int run = 1; run <= runs; run++) {
-            for (int k = 0; k < 3; k++) {   // rotate the starting tool, so that no tool always runs first
-                String tool = TOOLS.get((run - 1 + k) % 3);
+            for (int k = 0; k < TOOLS.size(); k++) {   // rotate the starting tool, so that no tool always runs first
+                String tool = TOOLS.get((run - 1 + k) % TOOLS.size());
                 System.out.println(Sys.time() + " run " + run + "/" + runs + " " + tool + "...");
                 session(tool, run);
             }

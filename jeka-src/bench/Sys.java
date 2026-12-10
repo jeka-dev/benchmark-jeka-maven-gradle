@@ -112,12 +112,13 @@ final class Sys {
         }
     }
 
-    /** Command running a build wrapper of the application: ./mvnw, ./gradlew, ./jeka (mvnw.cmd, gradlew.bat, jeka.ps1 on Windows). */
+    /** Command running a build wrapper of the application: ./mvnw, ./gradlew, ./mill, ./jeka (.cmd, .bat, .bat, .ps1 on Windows). */
     static List<String> wrapper(Path appDir, String tool, String... args) {
         List<String> cmd = new ArrayList<>(archPrefix());
         switch (tool) {
             case "mvnw" -> cmd.add(appDir.resolve(WINDOWS ? "mvnw.cmd" : "mvnw").toString());
             case "gradlew" -> cmd.add(appDir.resolve(WINDOWS ? "gradlew.bat" : "gradlew").toString());
+            case "mill" -> cmd.add(appDir.resolve(WINDOWS ? "mill.bat" : "mill").toString());
             case "jeka" -> {
                 if (WINDOWS) {
                     cmd.addAll(List.of("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",

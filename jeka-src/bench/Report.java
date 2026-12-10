@@ -36,11 +36,12 @@ import java.util.stream.Stream;
 final class Report {
 
     private static final Map<String, String> TOOLS = map("maven", "maven", "jeka", "jeka", "gradle", "gradle",
-            "gradle-nodaemon", "gradleNd");
-    private static final List<String> BUILD_FILES = List.of("pom.xml", "jeka.properties", "jeka.project.deps", "build.gradle");
+            "gradle-nodaemon", "gradleNd", "mill", "mill", "mill-nodaemon", "millNd");
+    private static final List<String> BUILD_FILES = List.of("pom.xml", "jeka.properties", "jeka.project.deps", "build.gradle",
+            "build.mill");
     private static final Map<String, String> CI_STEPS = map("build jar", "jar", "JVM Docker", "docker-jvm",
             "Jib Docker", "docker-jib", "native Docker", "docker-native", "native exec", "native");
-    private static final Map<String, String> CI_TOOLS = map("Maven", "maven", "Jeka", "jeka", "Gradle", "gradle");
+    private static final Map<String, String> CI_TOOLS = map("Maven", "maven", "Jeka", "jeka", "Gradle", "gradle", "Mill", "mill");
     private static final Map<String, String> CI_CHECKS = map("check jar", "jar", "check JVM image", "docker-jvm",
             "check Jib image", "docker-jib", "check native image", "docker-native", "check native binary", "native");
 
@@ -99,6 +100,7 @@ final class Report {
         versions.put("maven", local.get("maven"));
         versions.put("jeka", local.get("jeka"));
         versions.put("gradle", local.get("gradle"));
+        versions.put("mill", local.get("mill"));
         String commit = firstNonEmpty((String) local.get("commit"), (String) agent.get("commit"));
         Map<String, Object> campaign = new LinkedHashMap<>();
         campaign.put("id", local.get("source"));
@@ -184,7 +186,7 @@ final class Report {
      */
     static List<String> differences(Map<String, Object> main, String mainCommit, Map<String, Object> w) {
         List<String> diffs = new ArrayList<>();
-        for (String tool : List.of("maven", "jeka", "gradle")) {
+        for (String tool : List.of("maven", "jeka", "gradle", "mill")) {
             if (!String.valueOf(main.get(tool)).equals(String.valueOf(w.get(tool)))) {
                 diffs.add(tool + " " + w.get(tool) + " on Windows, " + main.get(tool) + " in " + main.get("source"));
             }
@@ -340,15 +342,15 @@ final class Report {
             warn(label + failed.size() + " local command(s) failed, e.g. " + failed.get(0));
         }
         // CPU (core-seconds) and peak memory (MB) of each run, both machine-wide above the idle level (see
-        // Resources), in 'cpu' and 'memory' of the runs; the memory the resident Gradle daemon frees when stopped.
+        // Resources), in 'cpu' and 'memory' of the runs; the memory the resident Gradle and Mill daemons free when stopped.
         // Folders measured before resources.tsv have neither.
-        Double gradleDaemonMb = null;
+        Map<String, Double> daemonMb = new HashMap<>();
         if (Files.exists(folder.resolve("resources.tsv"))) {
             Map<String, Map<String, Object>> byKey = new HashMap<>();
             runs.forEach(o -> { Map<String, Object> r = Json.obj(o); byKey.put(r.get("action") + "|" + r.get("tool") + "|" + r.get("run"), r); });
             for (Map<String, String> r : tsv(folder.resolve("resources.tsv"))) {
                 if ("daemon".equals(r.get("action"))) {
-                    gradleDaemonMb = Double.parseDouble(r.get("peak_mb"));
+                    daemonMb.put(r.get("tool"), Double.parseDouble(r.get("peak_mb")));
                     continue;
                 }
                 Map<String, Object> run = byKey.get(r.get("action") + "|" + TOOLS.get(r.get("tool")) + "|" + r.get("run"));
@@ -395,7 +397,7 @@ final class Report {
         boolean hasUnpacked = !unpacked.isEmpty();
         Map<String, Object> binaries = new LinkedHashMap<>();
         if (Files.exists(folder.resolve("native-binaries.tsv"))) {
-            Map<String, String> owner = map("build/", "gradle", "jeka-output/", "jeka", "target/", "maven");
+            Map<String, String> owner = map("build/", "gradle", "jeka-output/", "jeka", "target/", "maven", "out/", "mill");
             for (String l : Sys.read(folder.resolve("native-binaries.tsv")).lines().toList()) {
                 String[] parts = l.split("\t", 2);
                 owner.forEach((prefix, tool) -> {
@@ -420,12 +422,14 @@ final class Report {
                 .replaceAll("\\((R|TM)\\)", "").replaceAll("\\s*@\\s*[\\d.]+\\s*GHz", "").replaceAll(" {2,}", " ")));
         result.put("os", env.kv().get("os"));
         result.put("cores", env.kv().containsKey("cores") ? Long.parseLong(env.kv().get("cores").trim()) : null);
-        result.put("gradleDaemonMb", gradleDaemonMb);
+        result.put("gradleDaemonMb", daemonMb.get("gradle"));
+        result.put("millDaemonMb", daemonMb.get("mill"));
         result.put("docker", group("^(\\d\\S*)", env.kv().getOrDefault("docker", "")));   // none when Docker was not running
         result.put("java", group("\"([^\"]+)\"", java));
         result.put("jdk", runtime.contains("GraalVM") ? "Oracle GraalVM" : emptyToNull(runtime.split(" Runtime")[0]));
         result.put("maven", group("Apache Maven (\\S+)", all));
         result.put("gradle", group("(?m)^Gradle (\\S+)", all));
+        result.put("mill", group("(?m)^Mill (\\S+)", all));
         result.put("jeka", env.kv().get("jeka.version"));
         result.put("depEngine", env.kv().get("jeka.dep.engine"));
         result.put("runs", runs);

@@ -49,6 +49,12 @@ jobs:
       - name: Gradle check jar
         working-directory: .
         run: "./jeka bench: kind=jar target=build/libs/taskboard-0.0.1-SNAPSHOT.jar smoke"
+      # Mill runs 'clean' after the other tasks of a command: it needs a command of its own
+      - name: Mill build jar
+        run: ./mill clean && ./mill test + repackagedJar
+      - name: Mill check jar
+        working-directory: .
+        run: "./jeka bench: kind=jar target=out/repackagedJar.dest/out.jar smoke"
 
       - name: Clean caches before Maven JVM Docker
         working-directory: .
@@ -74,8 +80,16 @@ jobs:
       - name: Gradle check JVM image
         working-directory: .
         run: "./jeka bench: kind=image target=taskboard:0.0.1-SNAPSHOT smoke"
+      - name: Clean caches before Mill JVM Docker
+        working-directory: .
+        run: "./jeka bench: cleanCaches"
+      - name: Mill JVM Docker
+        run: ./mill clean && ./mill test + docker.build
+      - name: Mill check JVM image
+        working-directory: .
+        run: "./jeka bench: kind=image target=mill-taskboard:latest smoke"
 
-      # Jib: Maven and Gradle plugins, JeKa's jib plugin (dev.jeka:jib-plugin); all on eclipse-temurin:25-jre
+      # Jib: Maven and Gradle plugins, JeKa's jib plugin (dev.jeka:jib-plugin), Mill's docker module; all on eclipse-temurin:25-jre
       - name: Clean caches before Maven Jib Docker
         working-directory: .
         run: "./jeka bench: cleanCaches"
@@ -100,6 +114,14 @@ jobs:
       - name: Gradle check Jib image
         working-directory: .
         run: "./jeka bench: kind=image target=taskboard:0.0.1-SNAPSHOT smoke"
+      - name: Clean caches before Mill Jib Docker
+        working-directory: .
+        run: "./jeka bench: cleanCaches"
+      - name: Mill Jib Docker
+        run: ./mill clean && ./mill test + jib.build
+      - name: Mill check Jib image
+        working-directory: .
+        run: "./jeka bench: kind=image target=mill-taskboard:latest smoke"
 
       - name: Clean caches before Maven native Docker
         working-directory: .
@@ -150,3 +172,11 @@ jobs:
       - name: Gradle check native binary
         working-directory: .
         run: "./jeka bench: kind=exec target=build/native/nativeCompile/taskboard smoke"
+      - name: Clean caches before Mill native exec
+        working-directory: .
+        run: "./jeka bench: cleanCaches"
+      - name: Mill native exec
+        run: ./mill native.nativeImage
+      - name: Mill check native binary
+        working-directory: .
+        run: "./jeka bench: kind=exec target=out/native/nativeImage.dest/native-executable smoke"

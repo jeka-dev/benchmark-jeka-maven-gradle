@@ -1,0 +1,78 @@
+//| mill-version: 1.4.1
+//| mill-jvm-version: system
+//| mvnDeps: ["com.lihaoyi::mill-contrib-docker:$MILL_VERSION"]
+package build
+
+import mill.*
+import mill.javalib.*
+import mill.javalib.spring.boot.SpringBootModule
+import mill.contrib.docker.DockerModule
+
+object `package` extends SpringBootModule, MavenModule, DockerModule {
+
+  def springBootPlatformVersion = "4.2.0"
+  def artifactName = "taskboard"
+
+  def mvnDeps = Seq(
+    mvn"org.springframework.boot:spring-boot-starter-webmvc",
+    mvn"org.springframework.boot:spring-boot-starter-graphql",
+    mvn"org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1"
+  )
+
+  // Application classes before libraries, as in the other builds. Mill's default is the reverse: Spring then finds
+  // graphql-java's graphql/ folder instead of the application's, and disables GraphQL
+  def appFirst(classpath: Seq[PathRef]) = {
+    val (jars, folders) = classpath.partition(_.path.ext == "jar")
+    folders ++ jars
+  }
+  def runClasspath = Task { appFirst(super.runClasspath()) }
+
+  object test extends SpringBootTestsModule, MavenTests, TestModule.Junit5 {
+    def mvnDeps = Seq(mvn"org.springframework.boot:spring-boot-starter-test")
+  }
+
+  // The Docker module copies the assembly: give it Spring Boot's executable JAR
+  def assembly = Task { repackagedJar() }
+
+  // JVM Docker image, from a Dockerfile
+  object docker extends ClassicDockerConfig {
+    def tags = Seq("mill-taskboard:latest")
+    def baseImage = "eclipse-temurin:25-jre"
+  }
+
+  // JVM Docker image with Jib: same base image as in the other builds
+  object jib extends JibDockerConfig {
+    def tags = Seq("mill-taskboard:latest")
+    def baseImage = "eclipse-temurin:25-jre"
+    def platform = Task.Input { Task.env.getOrElse("JIB_PLATFORM", "") }
+    // Application classes before libraries here too
+    def entrypoint = Seq("java", "-cp", "/app/classes:/app/libs/*", "com.baeldung.sample.TodoApplication")
+  }
+
+  object native extends MavenModule, NativeSpringBootBuildModule {
+    // Mill compiles against the proxy classes Spring AOT generates, but leaves them out of the executable
+    def nativeImageClasspath = Task {
+      build.appFirst(super.nativeImageClasspath() :+ PathRef(build.springBootProcessAOT().path / "classes"))
+    }
+    // Same reachability metadata as the other builds (Mill's default is 0.3.32), with the library version that reads it
+    def nativeGraalVMReachabilityMetadataClasspath = Task {
+      defaultResolver().classpath(Seq(
+        mvn"com.lihaoyi:mill-libs-javalib-graalvm-reachability-worker_3:${mill.util.BuildInfo.millVersion}",
+        mvn"org.graalvm.buildtools:graalvm-reachability-metadata:1.1.18"
+      ))
+    }
+    def nativeGraalVMReachabilityMetadata = Task {
+      val zip = defaultResolver().classpath(
+        Seq(mvn"org.graalvm.buildtools:graalvm-reachability-metadata:1.1.18;classifier=repository;type=zip"),
+        artifactTypes = Some(Set(coursier.Type("zip")))
+      ).map(_.path).find(_.ext == "zip").get
+      os.unzip(zip, Task.dest)
+      PathRef(Task.dest)
+    }
+    // The repository's springdoc metadata (3.0.3, picked for 3.2.1) breaks logging at startup of the macOS
+    // executable (NoClassDefFoundError: org.slf4j.MarkerFactory); same exclusion in all builds
+    def nativeGraalVmQueryDeps = Task {
+      super.nativeGraalVmQueryDeps().filterNot(_.startsWith("org.springdoc:springdoc-openapi-starter-webmvc-ui:"))
+    }
+  }
+}

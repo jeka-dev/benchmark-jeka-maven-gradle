@@ -30,7 +30,8 @@ final class LocalCampaign {
 
     static final List<String> ACTIONS = List.of("help", "clean", "compile", "jar", "native", "docker-jvm", "docker-jib",
             "docker-native");
-    private static final List<String> TOOLS = List.of("maven", "jeka", "gradle", "gradle-nodaemon");
+    private static final List<String> TOOLS = List.of("maven", "jeka", "gradle", "gradle-nodaemon", "mill",
+            "mill-nodaemon");
 
     private final Path appDir;
     private final Path out;
@@ -63,7 +64,7 @@ final class LocalCampaign {
 
     void run() {
         Sys.mkdirs(out.resolve("logs"));
-        // All three tools build on the same GraalVM: GRAALVM_HOME, else the one JeKa provisions for these bench tasks
+        // All tools build on the same GraalVM: GRAALVM_HOME, else the one JeKa provisions for these bench tasks
         // (root jeka.properties). The application pins no JDK distribution: each tool gets this one from the environment.
         String graalHome = System.getenv("GRAALVM_HOME");
         Path graal = graalHome != null ? Path.of(graalHome)
@@ -73,7 +74,7 @@ final class LocalCampaign {
                     + " (run ./jeka once at the repository root, or set GRAALVM_HOME)");
         }
         // On Windows, native-image needs the MSVC toolchain (cl.exe, link.exe, INCLUDE, LIB): the environment of an
-        // "x64 Native Tools" prompt, given to the builds of all three tools.
+        // "x64 Native Tools" prompt, given to the builds of all tools.
         Map<String, String> msvc = Sys.WINDOWS ? msvcEnvironment() : Map.of();
         // Windows variable names ignore case ('Path' from Explorer, 'PATH' from Git Bash): one PATH entry only.
         String msvcPath = msvc.entrySet().stream().filter(e -> e.getKey().equalsIgnoreCase("PATH"))
@@ -86,6 +87,7 @@ final class LocalCampaign {
         env.put("JAVA_HOME", graal.toString());
         env.put("GRAALVM_HOME", graal.toString());
         env.put("JEKA_JDK_HOME", graal.toString());
+        // Mill takes 'java' from the PATH (mill-jvm-version: system in build.mill), set below
         String pathVar = Sys.WINDOWS ? "Path" : "PATH";
         String basePath = msvcPath != null ? msvcPath
                 : System.getenv().entrySet().stream().filter(e -> e.getKey().equalsIgnoreCase("PATH"))
@@ -103,10 +105,14 @@ final class LocalCampaign {
         System.out.print(envText);
 
         capture(wrapper("gradlew", "--stop"));
+        capture(wrapper("mill", "shutdown"));
         // Warm-up: wrappers and dependencies are downloaded once, so that no measured run starts cold.
         Sys.runToLog(appDir, env, wrapper("mvnw", "-q", "-B", "package", "-DskipTests"), log("warmup_maven"));
         Sys.runToLog(appDir, env, wrapper("jeka", "project:", "build"), log("warmup_jeka"));
         Sys.runToLog(appDir, env, wrapper("gradlew", "build", "-PdisableNative", "-x", "test"), log("warmup_gradle"));
+        // Mill compiles its build file separately for each mode: warm both up
+        Sys.runToLog(appDir, env, wrapper("mill", "repackagedJar"), log("warmup_mill"));
+        Sys.runToLog(appDir, env, millNoDaemon("repackagedJar"), log("warmup_mill-nodaemon"));
 
         String exe = Sys.exe();
         if (actions.contains("help")) {
@@ -115,27 +121,34 @@ final class LocalCampaign {
             measure("help", "jeka", wrapper("jeka", "--help"));
             measure("help", "gradle", wrapper("gradlew", "--help"));
             measure("help", "gradle-nodaemon", noDaemon("--help"));
+            measure("help", "mill", wrapper("mill", "--help"));
+            measure("help", "mill-nodaemon", millNoDaemon("--help"));
         }
         if (actions.contains("clean")) {
             measure("clean", "maven", wrapper("mvnw", "clean"));
             measure("clean", "jeka", wrapper("jeka", "--clean"));
             measure("clean", "gradle", wrapper("gradlew", "clean"));
             measure("clean", "gradle-nodaemon", noDaemon("clean"));
+            measure("clean", "mill", wrapper("mill", "clean"));
+            measure("clean", "mill-nodaemon", millNoDaemon("clean"));
         }
         if (actions.contains("compile")) {
             measure("compile", "maven", wrapper("mvnw", "clean", "compile"));
             measure("compile", "jeka", wrapper("jeka", "--clean", "compile"));
             measure("compile", "gradle", wrapper("gradlew", "clean", "compileJava"));
             measure("compile", "gradle-nodaemon", noDaemon("clean", "compileJava"));
+            mill("compile", List.of(), () -> { }, "compile");
         }
         if (actions.contains("jar")) {
             measure("jar", "maven", wrapper("mvnw", "clean", "package"));
             measure("jar", "jeka", wrapper("jeka", "project:", "build"));
             measure("jar", "gradle", wrapper("gradlew", "clean", "build", "-PdisableNative"));
             measure("jar", "gradle-nodaemon", noDaemon("clean", "build", "-PdisableNative"));
+            mill("jar", List.of(), () -> { }, "test", "+", "repackagedJar");
             smoke("jar", "maven", "jar", "target/benchmark-maven-0.0.1-SNAPSHOT.jar");
             smoke("jar", "jeka", "jar", "jeka-output/taskboard.jar");
             smoke("jar", "gradle", "jar", "build/libs/taskboard-0.0.1-SNAPSHOT.jar");
+            smoke("jar", "mill", "jar", "out/repackagedJar.dest/out.jar");
         }
         if (actions.contains("native")) {
             // nativeCompile is incremental: without --rerun-tasks the second run is UP-TO-DATE and measures nothing.
@@ -143,11 +156,14 @@ final class LocalCampaign {
             measure("native", "jeka", wrapper("jeka", "native:", "compile"));
             measure("native", "gradle", wrapper("gradlew", "nativeCompile", "--rerun-tasks"));
             measure("native", "gradle-nodaemon", noDaemon("nativeCompile", "--rerun-tasks"));
+            // Mill reuses its executable too: clean the native module and the AOT output, not the compiled classes.
+            mill("native", List.of("native", "springBootProcessAOT"), () -> { }, "native.nativeImage");
             List<String> binaries = List.of("target/benchmark-maven" + exe, "jeka-output/taskboard" + exe,
-                    "build/native/nativeCompile/taskboard" + exe);
+                    "build/native/nativeCompile/taskboard" + exe, "out/native/nativeImage.dest/native-executable" + exe);
             smoke("native", "maven", "exec", binaries.get(0));
             smoke("native", "jeka", "exec", binaries.get(1));
             smoke("native", "gradle", "exec", binaries.get(2));
+            smoke("native", "mill", "exec", binaries.get(3));
             // Native binary sizes (the Docker actions below clean the output dirs, so read them now).
             StringBuilder sizes = new StringBuilder();
             for (String binary : binaries) {
@@ -166,9 +182,11 @@ final class LocalCampaign {
             measure("docker-jvm", "gradle", wrapper("gradlew", "clean", "bootBuildImage", "-PdisableNative"));
             image("docker-jvm", "gradle", "taskboard:0.0.1-SNAPSHOT");
             measure("docker-jvm", "gradle-nodaemon", noDaemon("clean", "bootBuildImage", "-PdisableNative"));
+            mill("docker-jvm", List.of(), () -> image("docker-jvm", "mill", "mill-taskboard:latest"),
+                    "test", "+", "docker.build");
         }
         if (actions.contains("docker-jib")) {
-            // Jib: Maven and Gradle plugins, and JeKa's jib plugin (dev.jeka:jib-plugin, base image set in jeka.properties).
+            // Jib: Maven and Gradle plugins, JeKa's jib plugin (dev.jeka:jib-plugin) and Mill's docker module (mill-contrib-docker).
             // Jib builds linux/amd64 by default: ask for the host architecture, as buildpacks and JeKa's docker do.
             boolean arm64 = "aarch64".equals(System.getProperty("os.arch"));
             List<String> platform = arm64 ? List.of("-Djib.from.platforms=linux/arm64") : List.of();
@@ -182,7 +200,13 @@ final class LocalCampaign {
             image("docker-jib", "gradle", "taskboard:0.0.1-SNAPSHOT");
             measure("docker-jib", "gradle-nodaemon", plus(noDaemon("clean", "test", "jibDockerBuild", "-PdisableNative"),
                     platform));
+            if (arm64) {
+                env.put("JIB_PLATFORM", "linux/arm64");   // read by build.mill
+            }
+            mill("docker-jib", List.of(), () -> image("docker-jib", "mill", "mill-taskboard:latest"),
+                    "test", "+", "jib.build");
         }
+        // No docker-native for Mill: it has no task building a native image for Linux (its native module builds for the host).
         if (actions.contains("docker-native")) {
             // The native-image buildpack reuses its cached layer when the JAR is unchanged, and Maven's JAR is
             // reproducible: its second run would compile nothing. A resource with new content before each run makes
@@ -199,7 +223,8 @@ final class LocalCampaign {
                 Sys.deleteTree(stampFile());
             }
         }
-        gradleDaemonMemory();
+        daemonMemory("gradle", wrapper("gradlew", "--stop"));
+        daemonMemory("mill", wrapper("mill", "shutdown"));
 
         summary();
         List<String> failed = Sys.read(out.resolve("smoke.tsv")).lines().filter(l -> l.endsWith("\tFAILED")).toList();
@@ -216,12 +241,38 @@ final class LocalCampaign {
 
     /** Runs a command twice in a row and records both durations; the second one is the measure. */
     private void measure(String action, String tool, List<String> command) {
-        measure(action, tool, command, false);
+        measure(action, tool, command, false, null);
     }
 
-    /** With 'stamp', writes a resource with new content before each run (untimed), so that each build's JAR differs. */
     private void measure(String action, String tool, List<String> command, boolean stamp) {
+        measure(action, tool, command, stamp, null);
+    }
+
+    /**
+     * Measures a Mill command with its daemon, then without. Mill runs 'clean' after the other tasks of a command
+     * ('clean + compile' deletes what it compiled), so it needs a command of its own: it runs before each run, untimed,
+     * as a second start of the tool would weigh more than the cleaning. afterDaemon runs between the two modes.
+     */
+    private void mill(String action, List<String> cleaned, Runnable afterDaemon, String... tasks) {
+        List<String> clean = new ArrayList<>(List.of("clean"));
+        clean.addAll(cleaned);
+        measure(action, "mill", wrapper("mill", tasks), false, wrapper("mill", clean.toArray(String[]::new)));
+        afterDaemon.run();
+        measure(action, "mill-nodaemon", millNoDaemon(tasks), false, millNoDaemon(clean.toArray(String[]::new)));
+    }
+
+    /**
+     * With 'stamp', writes a resource with new content before each run (untimed), so that each build's JAR differs.
+     * 'before', when not null, is a command run before each run (untimed).
+     */
+    private void measure(String action, String tool, List<String> command, boolean stamp, List<String> before) {
         for (int i = 1; i <= 2; i++) {
+            if (before != null) {
+                int code = Sys.runToLog(appDir, env, before, out.resolve("logs").resolve(action + "_" + tool + "_" + i + "_before.log"));
+                if (code != 0) {
+                    throw new IllegalStateException("exit " + code + ": " + String.join(" ", before));
+                }
+            }
             if (stamp) {
                 Sys.write(stampFile(), tool + " run " + i + " " + System.nanoTime() + "\n");
             }
@@ -246,17 +297,17 @@ final class LocalCampaign {
     }
 
     /**
-     * The memory the resident Gradle daemon holds, which the runs do not count (it is in use before each of them):
+     * The memory a tool's resident daemon holds, which the runs do not count (it is in use before each of them):
      * what stopping it frees. Recorded in resources.tsv as action 'daemon', run 0, with no CPU figure.
      */
-    private void gradleDaemonMemory() {
+    private void daemonMemory(String tool, List<String> stop) {
         Resources.sleep(3000);
         double before = Resources.usedMb();
-        capture(wrapper("gradlew", "--stop"));
+        capture(stop);
         Resources.sleep(5000);
         double freed = Math.max(0, before - Resources.usedMb());
-        Sys.append(resources, String.format(Locale.ROOT, "daemon\tgradle\t0\t\t%.0f\n", freed));
-        System.out.println(String.format(Locale.ROOT, "Gradle daemon: %.0f MB freed when stopped", freed));
+        Sys.append(resources, String.format(Locale.ROOT, "daemon\t%s\t0\t\t%.0f\n", tool, freed));
+        System.out.println(String.format(Locale.ROOT, "%s daemon: %.0f MB freed when stopped", tool, freed));
     }
 
     /** Starts the build output once and calls its API (see Smoke). Runs after the timed commands, never inside. */
@@ -362,6 +413,12 @@ final class LocalCampaign {
         return cmd;
     }
 
+    private List<String> millNoDaemon(String... args) {
+        List<String> cmd = new ArrayList<>(Sys.wrapper(appDir, "mill", "--no-daemon"));   // must come first
+        cmd.addAll(Arrays.asList(args));
+        return cmd;
+    }
+
     private static List<String> plus(List<String> command, List<String> more) {
         List<String> result = new ArrayList<>(command);
         result.addAll(more);
@@ -452,6 +509,7 @@ final class LocalCampaign {
                 .filter(l -> l.contains("Apache Maven")).findFirst().orElse("")).append('\n');
         capture(wrapper("gradlew", "-v", "-PdisableNative")).out().lines().filter(l -> l.startsWith("Gradle"))
                 .forEach(l -> sb.append(l).append('\n'));
+        sb.append("Mill ").append(Caches.millVersion(appDir)).append('\n');
         Sys.read(appDir.resolve("jeka.properties")).lines().filter(l -> l.matches("^jeka\\.(version|dep\\.engine).*"))
                 .forEach(l -> sb.append(l).append('\n'));
         boolean dirty = Sys.capture(appDir, "git", "diff", "--quiet", "HEAD", "--", ".").exit() != 0;

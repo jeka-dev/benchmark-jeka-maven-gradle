@@ -7,7 +7,7 @@ import dev.jeka.core.tool.KBean;
 import java.nio.file.Path;
 
 @JkDoc("""
-        Benchmark tasks: measure Maven, JeKa and Gradle on the sample application, and build the report.
+        Benchmark tasks: measure Maven, JeKa, Gradle and Mill on the sample application, and build the report.
         Run from the repository root, e.g. './jeka bench: local', './jeka bench: runs=5 agent',
         './jeka bench: kind=jar target=target/benchmark-maven-0.0.1-SNAPSHOT.jar smoke'.
         The application and its three builds live in 'sample-apps/taskboard'.""")
@@ -82,8 +82,8 @@ public class BenchKBean extends KBean {
         }
     }
 
-    @JkDoc("Wipes the Maven, JeKa, Gradle and Jib caches, the application's work folders, and the Docker build cache, "
-            + "base images and benchmark images, for zero-cache measurements. Destructive for ~/.m2, ~/.jeka and ~/.gradle.")
+    @JkDoc("Wipes the Maven, JeKa, Gradle, Mill and Jib caches, the application's work folders, and the Docker build cache, "
+            + "base images and benchmark images, for zero-cache measurements. Destructive for ~/.m2, ~/.jeka, ~/.gradle and the Coursier cache.")
     public void cleanCaches() {
         Caches.clean(appDir());
     }

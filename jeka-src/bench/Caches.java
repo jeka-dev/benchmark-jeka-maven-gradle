@@ -8,16 +8,17 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Wipes every cache the three tools use, for the zero-cache measurements: Maven, JeKa and Gradle global caches,
+ * Wipes every cache the tools use, for the zero-cache measurements: Maven, JeKa, Gradle and Mill global caches,
  * the application's own work folders, Jib's base image cache, and the Docker build cache, base images and benchmark
- * images. Destructive for the user's global ~/.m2, ~/.jeka and ~/.gradle caches.
+ * images. Destructive for the user's global ~/.m2, ~/.jeka and ~/.gradle caches, and for the
+ * Coursier cache, which Mill shares with other Scala tools.
  */
 final class Caches {
 
     /** Base images the tools pull, and the benchmark images, which buildpacks would otherwise reuse as a layer cache. */
     private static final Pattern IMAGES = Pattern.compile(
             "^(paketobuildpacks/|buildpacksio/|docker\\.io/paketobuildpacks/|eclipse-temurin:|benchmark-|native-benchmark-"
-                    + "|taskboard:|native-taskboard:)");
+                    + "|taskboard:|native-taskboard:|mill-taskboard:)");
 
     private Caches() {
     }
@@ -36,12 +37,17 @@ final class Caches {
                 home.resolve(".gradle/wrapper/dists/gradle-" + gradle + "-bin"), home.resolve(".gradle/caches/" + gradle),
                 home.resolve(".gradle/caches/modules-2"), home.resolve(".gradle/caches/journal-1"),
                 home.resolve(".gradle/daemon"), appDir.resolve(".gradle"),
-                // Jib (Maven, Gradle and JeKa plugins) pulls base images from the registry into its own cache, not into Docker
+                // Mill: launcher, dependencies (Coursier), and the work folder, whose removal also stops its daemon
+                home.resolve(".cache/mill"), home.resolve(".cache/coursier"), home.resolve("Library/Caches/Coursier"),
+                appDir.resolve("out"),
+                // Jib (Maven, Gradle, JeKa and Mill) pulls base images from the registry into its own cache, not into Docker
                 home.resolve(".cache/google-cloud-tools-java/jib"),   // Linux
                 home.resolve("Library/Caches/Google/Jib")));          // macOS
         String localAppData = System.getenv("LOCALAPPDATA");
         paths.add(localAppData != null ? Path.of(localAppData, "Google", "Jib")   // Windows
                 : home.resolve("AppData/Local/Google/Jib"));
+        paths.add(localAppData != null ? Path.of(localAppData, "Coursier", "cache")
+                : home.resolve("AppData/Local/Coursier/cache"));
         for (Path path : paths) {
             if (!Files.exists(path)) {
                 continue;
@@ -67,6 +73,15 @@ final class Caches {
             Sys.Result rmi = Sys.capture(null, "docker", "rmi", "-f", img);
             System.out.println((rmi.ok() ? "removed " : "could not remove ") + img);
         });
+    }
+
+    /** Mill version, from the header of build.mill. */
+    static String millVersion(Path appDir) {
+        Matcher m = Pattern.compile("(?m)^//\\| mill-version: (\\S+)").matcher(Sys.read(appDir.resolve("build.mill")));
+        if (!m.find()) {
+            throw new IllegalStateException("No mill-version in build.mill");
+        }
+        return m.group(1);
     }
 
     /** Gradle version of the application's wrapper, which names its distribution and cache folders. */

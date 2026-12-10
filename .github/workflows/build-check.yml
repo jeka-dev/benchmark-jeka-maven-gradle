@@ -1,4 +1,4 @@
-# Checks that the three builds still pass on every push/PR.
+# Checks that the four builds still pass on every push/PR.
 # Not a measurement: benchmark figures come from global-caches.yml and zero-cache.yml.
 name: build-check
 on: [push, pull_request]
@@ -25,6 +25,8 @@ jobs:
             ~/.m2
             ~/.jeka/cache
             ~/.gradle/caches
+            ~/.cache/mill
+            ~/.cache/coursier
           key: ${{ runner.os }}-build-check
 
       - name: Maven build jar
@@ -42,6 +44,12 @@ jobs:
       - name: Gradle check jar
         working-directory: .
         run: "./jeka bench: kind=jar target=build/libs/taskboard-0.0.1-SNAPSHOT.jar smoke"
+      # Mill runs 'clean' after the other tasks of a command: it needs a command of its own
+      - name: Mill build jar
+        run: ./mill clean && ./mill test + repackagedJar
+      - name: Mill check jar
+        working-directory: .
+        run: "./jeka bench: kind=jar target=out/repackagedJar.dest/out.jar smoke"
 
       - name: Maven JVM Docker
         run: ./mvnw clean spring-boot:build-image
@@ -58,8 +66,13 @@ jobs:
       - name: Gradle check JVM image
         working-directory: .
         run: "./jeka bench: kind=image target=taskboard:0.0.1-SNAPSHOT smoke"
+      - name: Mill JVM Docker
+        run: ./mill clean && ./mill test + docker.build
+      - name: Mill check JVM image
+        working-directory: .
+        run: "./jeka bench: kind=image target=mill-taskboard:latest smoke"
 
-      # Jib: Maven and Gradle plugins, JeKa's jib plugin (dev.jeka:jib-plugin); all on eclipse-temurin:25-jre
+      # Jib: Maven and Gradle plugins, JeKa's jib plugin (dev.jeka:jib-plugin), Mill's docker module; all on eclipse-temurin:25-jre
       - name: Maven Jib Docker
         run: ./mvnw clean test jib:dockerBuild
       - name: Maven check Jib image
@@ -75,6 +88,11 @@ jobs:
       - name: Gradle check Jib image
         working-directory: .
         run: "./jeka bench: kind=image target=taskboard:0.0.1-SNAPSHOT smoke"
+      - name: Mill Jib Docker
+        run: ./mill clean && ./mill test + jib.build
+      - name: Mill check Jib image
+        working-directory: .
+        run: "./jeka bench: kind=image target=mill-taskboard:latest smoke"
 
       - name: Save cache
         uses: actions/cache/save@v4
@@ -83,4 +101,6 @@ jobs:
             ~/.m2
             ~/.jeka/cache
             ~/.gradle/caches
+            ~/.cache/mill
+            ~/.cache/coursier
           key: ${{ runner.os }}-build-check

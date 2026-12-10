@@ -1,6 +1,6 @@
 ---
 name: bench-campaign
-description: Runs a full benchmark campaign of Maven, JeKa and Gradle in this repository - optional version upgrade, smoke test, local warm run (./jeka bench: local), fresh-sandbox run (./jeka bench: agent), the global-caches and zero-cache GitHub workflows - then regenerates the published report with ./jeka bench: report, reviews the figures and the hand-written notes, and publishes after the user's go. Use when the user asks to rerun, refresh or redo the benchmark, or to measure a new JeKa, Maven, Gradle, Spring Boot or Java version. Argument (optional) - what changes, e.g. "jeka 0.11.75", "rerun only", "skip CI", "report only".
+description: Runs a full benchmark campaign of Maven, JeKa, Gradle and Mill in this repository - optional version upgrade, smoke test, local warm run (./jeka bench: local), fresh-sandbox run (./jeka bench: agent), the global-caches and zero-cache GitHub workflows - then regenerates the published report with ./jeka bench: report, reviews the figures and the hand-written notes, and publishes after the user's go. Use when the user asks to rerun, refresh or redo the benchmark, or to measure a new JeKa, Maven, Gradle, Mill, Spring Boot or Java version. Argument (optional) - what changes, e.g. "jeka 0.11.75", "rerun only", "skip CI", "report only".
 ---
 
 # Benchmark campaign
@@ -25,7 +25,7 @@ Triggering the `workflow_dispatch` workflows on the pushed commit is covered by 
 ## 0. Scope
 
 From the argument and the conversation, decide what changes: versions to upgrade (JeKa `jeka.version`, Maven and Gradle
-wrappers, Spring Boot in the three build files, Java), or a plain rerun. "report only" means: skip to step 6 with the
+wrappers, `mill-version` in `build.mill`, Spring Boot in the four build files, Java), or a plain rerun. "report only" means: skip to step 6 with the
 existing results. Say in one line what you will run, then start.
 
 ## 1. Preconditions
@@ -48,12 +48,13 @@ existing results. Say in one line what you will run, then start.
 
 ## 2. Upgrade and smoke test (when versions change)
 
-- Apply the change equivalently to all three builds (`pom.xml`, `build.gradle`, `jeka.properties`/`jeka.project.deps`,
+- Apply the change equivalently to all four builds (`pom.xml`, `build.gradle`, `build.mill`, `jeka.properties`/`jeka.project.deps`,
   in `sample-apps/taskboard/`),
   the workflows (`.github/workflows/*.yml`), and the versions
   in `README.md` and `CLAUDE.md`.
-- Smoke test each tool, from `sample-apps/taskboard/`: `./mvnw clean package`, `./jeka project: build`, `./gradlew clean build -PdisableNative`, then
-  one native Docker build per tool, and check each output from the root with
+- Smoke test each tool, from `sample-apps/taskboard/`: `./mvnw clean package`, `./jeka project: build`, `./gradlew clean build -PdisableNative`,
+  `./mill clean` then `./mill test + repackagedJar` (GraalVM 25 first in the `PATH`), then one native Docker build per tool
+  (Mill: `./mill native.nativeImage`, it has no native Docker build), and check each output from the root with
   `./jeka bench: kind=jar|exec|image target=<file or image> smoke` (a file relative to `sample-apps/taskboard/`): it
   starts the app and calls its REST and GraphQL API. With
   `jeka.dep.engine=native`, check the JeKa logs show no Ivy download.
