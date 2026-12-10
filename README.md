@@ -64,7 +64,7 @@ validation, in-memory repository, service, REST and GraphQL controllers.
 |-------------|-----------------|----------------|
 | Java        | 21 (GraalVM)    | 25 (GraalVM)   |
 | Maven       | 3.9.9           | 3.10.2         |
-| JeKa        | 0.11.12         | 0.11.78        |
+| JeKa        | 0.11.12         | 0.11.79        |
 | Gradle      | 8.12            | 9.9.3          |
 | Spring Boot | 3.4.1           | 4.2.0          |
 
@@ -211,7 +211,8 @@ Notes:
 3. ✅ **Upgrade JeKa** to 0.11.74, the release fixing #347 (`jeka.version=0.11.74` in `jeka.properties`).
    Then to 0.11.75, where the native dependency engine is the default: `jeka.dep.engine` is no longer set,
    to 0.11.76 (wrapper scripts included), to 0.11.77, whose Jib plugin puts the classes before the dependencies,
-   and to 0.11.78, which applies the reachability metadata as the GraalVM Maven and Gradle plugins do.
+   to 0.11.78, which applies the reachability metadata as the GraalVM Maven and Gradle plugins do,
+   and to 0.11.79, whose wrapper ignores the `JAVA_VERSION` variable of the Java Docker images (fresh-sandbox run).
 4. ✅ **Smoke test** each tool: `./mvnw clean package`, `./jeka project: build`, `./gradlew clean build -PdisableNative`,
    then one native Docker build per tool. Run the app image once to check it starts.
 5. **Local, macOS** (Apple M4 Pro, 48 GB): `./jeka bench: local` (Maven, JeKa, Gradle and Gradle `--no-daemon`, warm,
@@ -502,7 +503,7 @@ The complete build files of each tool, as they are in `sample-apps/taskboard/` (
 
 ### JeKa `jeka.properties`
 ```properties
-jeka.version=0.11.78
+jeka.version=0.11.79
 jeka.java.version=25
 
 jeka.kbean.default=project
