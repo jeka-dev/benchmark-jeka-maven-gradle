@@ -19,6 +19,12 @@
   "Going without the daemon costs Gradle 6 to 7 s on the short actions, and Mill 1 to 3 s."
  ],
  "localConditions": "with no other build running on the machine",
+ "windows": [
+  "From compile to the Docker images, this laptop is 2 to 8 times slower than the macOS workstation (more on the sub-second commands), and the order of the tools changes: JeKa is fastest to build the JAR (16.6 s, against 19.3 s for Gradle (with daemon), 20.1 s for Maven and 30.2 s for Mill (with daemon)) and the image with Jib (42.1 s, against 50.7 to 53.3 s for the others).",
+  "Gradle (with daemon) is fastest to compile (3.7 s, against 4.0 s for JeKa, 4.7 s for Mill (with daemon) and 6.1 s for Maven) and to build the JVM Docker image (37.7 s, against 40.7 s for JeKa, 53.9 s for Mill (with daemon) and 78.9 s for Maven).",
+  "Going without the daemon costs Gradle 7 to 12 s on clean, compile and the JAR, and Mill 4 to 8 s.",
+  "The native builds are not measured on Windows: they need the Visual Studio C++ tools and most of the memory of this 16 GB machine with Docker running, and two of them do not work yet (Mill's native-image command exceeds the Windows command-line limit; Gradle's executable starts without its GraphQL schema)."
+ ],
  "ci": [
   "With global caches, Gradle (with daemon) is fastest on the JAR (9 s, against 10 s for JeKa, 11 s for Maven and 14 s for Mill (with daemon)) and with Jib (10 s, against 13 to 14 s). JeKa and Mill (with daemon) build the JVM image in 13 and 14 s, against 18 s for Gradle (with daemon) and 31 s for Maven. Native builds are within 5 % of each other.",
   "With no cache at all, JeKa is fastest on every action. Its JVM image takes about half the time of Mill (with daemon) and a quarter of the time of Maven and Gradle (with daemon); its JAR build less than half the time of Gradle (with daemon) and Mill (with daemon), which also download more of their own code and start their daemon; its native image about 20 % less than Maven and Gradle (with daemon). On the native executable, the tools are within 10 %, less than the difference between runners.",
@@ -40,6 +46,6 @@
   "gradle": {"docker-jvm": "paketobuildpacks/ubuntu-resolute-run-tiny", "docker-jib": "eclipse-temurin:25-jre", "docker-native": "paketobuildpacks/ubuntu-resolute-run-tiny"},
   "mill": {"docker-jvm": "eclipse-temurin:25-jre", "docker-jib": "eclipse-temurin:25-jre"}
  },
- "pending": "Windows workstation (Intel i7-1165G7, 16 GB)",
+ "pending": "",
  "campaign": "<strong>About this campaign.</strong> It is the first with Mill, and follows by a few hours the one shown as previous, with the same versions of the other tools. Mill's build needed corrections to produce a working application: class path order, Spring AOT proxy classes and reachability metadata (see the comments in <code>build.mill</code>). It also repackages the JAR with the Spring Boot 3.5 tools, as Mill 1.4.1 does not support those of Spring Boot 4. The CPU figures of the native builds vary by up to 35 % between two runs of the same command, so small gaps mean nothing."
 }

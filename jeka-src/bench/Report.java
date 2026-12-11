@@ -82,7 +82,7 @@ final class Report {
             updateWindows(old, winDir, ciRuns);
             return;
         }
-        Map<String, Object> local = readLocal(mainDir, "");
+        Map<String, Object> local = readLocal(mainDir, "", Set.of());
         Map<String, Object> agent = readAgent(agentDir != null ? agentDir : latest("agent"));
         Object ci = ciRuns != null && !ciRuns.isEmpty() ? readCi(ciRuns) : old.get("ci");
         if (!truthy(ci)) {
@@ -140,7 +140,7 @@ final class Report {
     private void updateWindows(Map<String, Object> old, Path winDir, List<String> ciRuns) {
         Map<String, Object> result = new LinkedHashMap<>(old);
         Map<String, Object> main = Json.obj(old.get("local"));
-        Map<String, Object> w = readLocal(winDir, "Windows: ");
+        Map<String, Object> w = readLocal(winDir, "Windows: ", LocalCampaign.NOT_ON_WINDOWS);
         String campaignCommit = (String) Json.obj(old.get("campaign")).get("commit");
         List<String> diffs = differences(main, firstNonEmpty((String) main.get("commit"), campaignCommit), w);
         if (!diffs.isEmpty()) {
@@ -164,7 +164,7 @@ final class Report {
      * when a new campaign moves the current one there) when the Windows run is not the same bench as the main one.
      */
     private Map<String, Object> windows(Path winDir, Map<String, Object> main, Object current) {
-        Map<String, Object> w = winDir != null ? readLocal(winDir, "Windows: ")
+        Map<String, Object> w = winDir != null ? readLocal(winDir, "Windows: ", LocalCampaign.NOT_ON_WINDOWS)
                 : truthy(current) && Json.obj(current).containsKey("runs") ? Json.obj(current) : null;
         if (w == null) {
             return null;
@@ -203,7 +203,9 @@ final class Report {
                 diffs.add("uncommitted changes in the " + side[1] + " run");
             }
         }
-        Set<String> mainCells = measured(main), winCells = measured(w);
+        // The Windows workstation does not measure the native builds (LocalCampaign.NOT_ON_WINDOWS)
+        Set<String> mainCells = new java.util.TreeSet<>(measured(main)), winCells = measured(w);
+        mainCells.removeIf(c -> LocalCampaign.NOT_ON_WINDOWS.contains(c.split(" ")[0]));
         List<String> onlyMain = mainCells.stream().filter(c -> !winCells.contains(c)).toList();
         List<String> onlyWin = winCells.stream().filter(c -> !mainCells.contains(c)).toList();
         if (!onlyMain.isEmpty()) {
@@ -318,13 +320,16 @@ final class Report {
         return m.find() ? Double.parseDouble(m.group(1)) : null;
     }
 
-    /** label: prefix of the warnings, to tell the Windows figures from the main ones. */
-    private Map<String, Object> readLocal(Path folder, String label) {
+    /**
+     * label: prefix of the warnings, to tell the Windows figures from the main ones. skipped: actions left out (with
+     * their smoke tests, images and native binaries), measured or not: LocalCampaign.NOT_ON_WINDOWS for Windows.
+     */
+    private Map<String, Object> readLocal(Path folder, String label, Set<String> skipped) {
         Env env = env(folder.resolve("env.txt"));
         List<Object> runs = new ArrayList<>();
         List<Map<String, Object>> failed = new ArrayList<>();
         for (Map<String, String> r : tsv(folder.resolve("results.tsv"))) {
-            if (!TOOLS.containsKey(r.get("tool"))) {
+            if (!TOOLS.containsKey(r.get("tool")) || skipped.contains(r.get("action"))) {
                 continue;
             }
             Map<String, Object> run = new LinkedHashMap<>();
@@ -365,6 +370,9 @@ final class Report {
         if (Files.exists(folder.resolve("smoke.tsv"))) {
             smoke = new LinkedHashMap<>();
             for (Map<String, String> r : tsv(folder.resolve("smoke.tsv"))) {
+                if (skipped.contains(r.get("action"))) {
+                    continue;
+                }
                 String tool = TOOLS.getOrDefault(r.get("tool"), r.get("tool"));
                 Json.obj(smoke.computeIfAbsent(tool, t -> new LinkedHashMap<String, Object>())).put(r.get("action"), r.get("result"));
             }
@@ -384,6 +392,9 @@ final class Report {
         Map<String, Object> reported = new LinkedHashMap<>(), unpacked = new LinkedHashMap<>(), compressed = new LinkedHashMap<>();
         if (Files.exists(folder.resolve("images.tsv"))) {
             for (Map<String, String> r : tsv(folder.resolve("images.tsv"))) {
+                if (skipped.contains(r.get("action"))) {
+                    continue;
+                }
                 String tool = TOOLS.getOrDefault(r.get("tool"), r.get("tool"));
                 for (Object[] column : new Object[][] {{"size", reported}, {"unpacked", unpacked}, {"compressed", compressed}}) {
                     Double size = mb(r.get((String) column[0]));
@@ -396,7 +407,7 @@ final class Report {
         }
         boolean hasUnpacked = !unpacked.isEmpty();
         Map<String, Object> binaries = new LinkedHashMap<>();
-        if (Files.exists(folder.resolve("native-binaries.tsv"))) {
+        if (Files.exists(folder.resolve("native-binaries.tsv")) && !skipped.contains("native")) {
             Map<String, String> owner = map("build/", "gradle", "jeka-output/", "jeka", "target/", "maven", "out/", "mill");
             for (String l : Sys.read(folder.resolve("native-binaries.tsv")).lines().toList()) {
                 String[] parts = l.split("\t", 2);

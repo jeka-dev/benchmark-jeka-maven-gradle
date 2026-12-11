@@ -1921,7 +1921,753 @@
    }
   }
  },
- "windows": null,
+ "windows": {
+  "source": "local-windows-2026-12-11_0915",
+  "date": "2026-12-11",
+  "time": "09:15",
+  "commit": "9956cfc",
+  "machine": "11th Gen Intel Core i7-1165G7, 15 GB, Windows 11",
+  "os": "Windows 10.0, arch: amd64",
+  "cores": 8,
+  "gradleDaemonMb": 213.0,
+  "millDaemonMb": 459.0,
+  "docker": "27.5.1",
+  "java": "25.0.5.1",
+  "jdk": "Oracle GraalVM",
+  "maven": "3.10.2",
+  "gradle": "9.9.3",
+  "mill": "1.4.1",
+  "jeka": "0.11.79",
+  "depEngine": null,
+  "runs": [
+   {
+    "action": "help",
+    "tool": "maven",
+    "run": 1,
+    "seconds": 0.76,
+    "exit": 0,
+    "cpu": 0.0,
+    "memory": 8.0
+   },
+   {
+    "action": "help",
+    "tool": "maven",
+    "run": 2,
+    "seconds": 0.68,
+    "exit": 0,
+    "cpu": 1.2,
+    "memory": 19.0
+   },
+   {
+    "action": "help",
+    "tool": "jeka",
+    "run": 1,
+    "seconds": 0.88,
+    "exit": 0,
+    "cpu": 0.7,
+    "memory": 65.0
+   },
+   {
+    "action": "help",
+    "tool": "jeka",
+    "run": 2,
+    "seconds": 0.85,
+    "exit": 0,
+    "cpu": 0.4,
+    "memory": 56.0
+   },
+   {
+    "action": "help",
+    "tool": "gradle",
+    "run": 1,
+    "seconds": 0.79,
+    "exit": 0,
+    "cpu": 0.7,
+    "memory": 99.0
+   },
+   {
+    "action": "help",
+    "tool": "gradle",
+    "run": 2,
+    "seconds": 0.8,
+    "exit": 0,
+    "cpu": 2.2,
+    "memory": 120.0
+   },
+   {
+    "action": "help",
+    "tool": "gradleNd",
+    "run": 1,
+    "seconds": 0.77,
+    "exit": 0,
+    "cpu": 0.0,
+    "memory": 118.0
+   },
+   {
+    "action": "help",
+    "tool": "gradleNd",
+    "run": 2,
+    "seconds": 0.74,
+    "exit": 0,
+    "cpu": 0.6,
+    "memory": 127.0
+   },
+   {
+    "action": "help",
+    "tool": "mill",
+    "run": 1,
+    "seconds": 0.8,
+    "exit": 0,
+    "cpu": 0.7,
+    "memory": 36.0
+   },
+   {
+    "action": "help",
+    "tool": "mill",
+    "run": 2,
+    "seconds": 1.1,
+    "exit": 0,
+    "cpu": 1.3,
+    "memory": 9.0
+   },
+   {
+    "action": "help",
+    "tool": "millNd",
+    "run": 1,
+    "seconds": 1.53,
+    "exit": 0,
+    "cpu": 2.1,
+    "memory": 94.0
+   },
+   {
+    "action": "help",
+    "tool": "millNd",
+    "run": 2,
+    "seconds": 1.48,
+    "exit": 0,
+    "cpu": 1.4,
+    "memory": 124.0
+   },
+   {
+    "action": "clean",
+    "tool": "maven",
+    "run": 1,
+    "seconds": 12.77,
+    "exit": 0,
+    "cpu": 25.8,
+    "memory": 292.0
+   },
+   {
+    "action": "clean",
+    "tool": "maven",
+    "run": 2,
+    "seconds": 2.85,
+    "exit": 0,
+    "cpu": 5.9,
+    "memory": 314.0
+   },
+   {
+    "action": "clean",
+    "tool": "jeka",
+    "run": 1,
+    "seconds": 1.24,
+    "exit": 0,
+    "cpu": 2.7,
+    "memory": 151.0
+   },
+   {
+    "action": "clean",
+    "tool": "jeka",
+    "run": 2,
+    "seconds": 1.11,
+    "exit": 0,
+    "cpu": 1.6,
+    "memory": 177.0
+   },
+   {
+    "action": "clean",
+    "tool": "gradle",
+    "run": 1,
+    "seconds": 1.81,
+    "exit": 0,
+    "cpu": 2.8,
+    "memory": 172.0
+   },
+   {
+    "action": "clean",
+    "tool": "gradle",
+    "run": 2,
+    "seconds": 1.21,
+    "exit": 0,
+    "cpu": 2.2,
+    "memory": 174.0
+   },
+   {
+    "action": "clean",
+    "tool": "gradleNd",
+    "run": 1,
+    "seconds": 8.26,
+    "exit": 0,
+    "cpu": 21.2,
+    "memory": 467.0
+   },
+   {
+    "action": "clean",
+    "tool": "gradleNd",
+    "run": 2,
+    "seconds": 8.12,
+    "exit": 0,
+    "cpu": 17.2,
+    "memory": 545.0
+   },
+   {
+    "action": "clean",
+    "tool": "mill",
+    "run": 1,
+    "seconds": 1.35,
+    "exit": 0,
+    "cpu": 1.3,
+    "memory": 61.0
+   },
+   {
+    "action": "clean",
+    "tool": "mill",
+    "run": 2,
+    "seconds": 1.06,
+    "exit": 0,
+    "cpu": 0.8,
+    "memory": 35.0
+   },
+   {
+    "action": "clean",
+    "tool": "millNd",
+    "run": 1,
+    "seconds": 4.76,
+    "exit": 0,
+    "cpu": 14.5,
+    "memory": 284.0
+   },
+   {
+    "action": "clean",
+    "tool": "millNd",
+    "run": 2,
+    "seconds": 4.69,
+    "exit": 0,
+    "cpu": 9.8,
+    "memory": 297.0
+   },
+   {
+    "action": "compile",
+    "tool": "maven",
+    "run": 1,
+    "seconds": 6.02,
+    "exit": 0,
+    "cpu": 20.3,
+    "memory": 348.0
+   },
+   {
+    "action": "compile",
+    "tool": "maven",
+    "run": 2,
+    "seconds": 6.11,
+    "exit": 0,
+    "cpu": 16.3,
+    "memory": 334.0
+   },
+   {
+    "action": "compile",
+    "tool": "jeka",
+    "run": 1,
+    "seconds": 3.96,
+    "exit": 0,
+    "cpu": 6.9,
+    "memory": 401.0
+   },
+   {
+    "action": "compile",
+    "tool": "jeka",
+    "run": 2,
+    "seconds": 4.04,
+    "exit": 0,
+    "cpu": 7.1,
+    "memory": 394.0
+   },
+   {
+    "action": "compile",
+    "tool": "gradle",
+    "run": 1,
+    "seconds": 6.68,
+    "exit": 0,
+    "cpu": 11.8,
+    "memory": 247.0
+   },
+   {
+    "action": "compile",
+    "tool": "gradle",
+    "run": 2,
+    "seconds": 3.65,
+    "exit": 0,
+    "cpu": 7.2,
+    "memory": 222.0
+   },
+   {
+    "action": "compile",
+    "tool": "gradleNd",
+    "run": 1,
+    "seconds": 12.66,
+    "exit": 0,
+    "cpu": 28.6,
+    "memory": 645.0
+   },
+   {
+    "action": "compile",
+    "tool": "gradleNd",
+    "run": 2,
+    "seconds": 12.77,
+    "exit": 0,
+    "cpu": 35.3,
+    "memory": 649.0
+   },
+   {
+    "action": "compile",
+    "tool": "mill",
+    "run": 1,
+    "seconds": 13.43,
+    "exit": 0,
+    "cpu": 19.3,
+    "memory": 256.0
+   },
+   {
+    "action": "compile",
+    "tool": "mill",
+    "run": 2,
+    "seconds": 4.7,
+    "exit": 0,
+    "cpu": 11.1,
+    "memory": 96.0
+   },
+   {
+    "action": "compile",
+    "tool": "millNd",
+    "run": 1,
+    "seconds": 10.64,
+    "exit": 0,
+    "cpu": 29.2,
+    "memory": 421.0
+   },
+   {
+    "action": "compile",
+    "tool": "millNd",
+    "run": 2,
+    "seconds": 10.33,
+    "exit": 0,
+    "cpu": 27.5,
+    "memory": 443.0
+   },
+   {
+    "action": "jar",
+    "tool": "maven",
+    "run": 1,
+    "seconds": 21.28,
+    "exit": 0,
+    "cpu": 61.6,
+    "memory": 813.0
+   },
+   {
+    "action": "jar",
+    "tool": "maven",
+    "run": 2,
+    "seconds": 20.09,
+    "exit": 0,
+    "cpu": 77.7,
+    "memory": 679.0
+   },
+   {
+    "action": "jar",
+    "tool": "jeka",
+    "run": 1,
+    "seconds": 19.23,
+    "exit": 0,
+    "cpu": 0.0,
+    "memory": 515.0
+   },
+   {
+    "action": "jar",
+    "tool": "jeka",
+    "run": 2,
+    "seconds": 16.58,
+    "exit": 0,
+    "cpu": 48.7,
+    "memory": 462.0
+   },
+   {
+    "action": "jar",
+    "tool": "gradle",
+    "run": 1,
+    "seconds": 22.7,
+    "exit": 0,
+    "cpu": 62.3,
+    "memory": 458.0
+   },
+   {
+    "action": "jar",
+    "tool": "gradle",
+    "run": 2,
+    "seconds": 19.31,
+    "exit": 0,
+    "cpu": 43.9,
+    "memory": 409.0
+   },
+   {
+    "action": "jar",
+    "tool": "gradleNd",
+    "run": 1,
+    "seconds": 31.66,
+    "exit": 0,
+    "cpu": 72.0,
+    "memory": 797.0
+   },
+   {
+    "action": "jar",
+    "tool": "gradleNd",
+    "run": 2,
+    "seconds": 31.73,
+    "exit": 0,
+    "cpu": 100.8,
+    "memory": 986.0
+   },
+   {
+    "action": "jar",
+    "tool": "mill",
+    "run": 1,
+    "seconds": 32.8,
+    "exit": 0,
+    "cpu": 111.0,
+    "memory": 1953.0
+   },
+   {
+    "action": "jar",
+    "tool": "mill",
+    "run": 2,
+    "seconds": 30.21,
+    "exit": 0,
+    "cpu": 174.2,
+    "memory": 1751.0
+   },
+   {
+    "action": "jar",
+    "tool": "millNd",
+    "run": 1,
+    "seconds": 48.56,
+    "exit": 0,
+    "cpu": 212.0,
+    "memory": 2058.0
+   },
+   {
+    "action": "jar",
+    "tool": "millNd",
+    "run": 2,
+    "seconds": 37.92,
+    "exit": 0,
+    "cpu": 184.3,
+    "memory": 2061.0
+   },
+   {
+    "action": "docker-jvm",
+    "tool": "maven",
+    "run": 1,
+    "seconds": 246.76,
+    "exit": 0,
+    "cpu": 753.1,
+    "memory": 5825.0
+   },
+   {
+    "action": "docker-jvm",
+    "tool": "maven",
+    "run": 2,
+    "seconds": 78.92,
+    "exit": 0,
+    "cpu": 218.0,
+    "memory": 155.0
+   },
+   {
+    "action": "docker-jvm",
+    "tool": "jeka",
+    "run": 1,
+    "seconds": 59.04,
+    "exit": 0,
+    "cpu": 93.2,
+    "memory": 377.0
+   },
+   {
+    "action": "docker-jvm",
+    "tool": "jeka",
+    "run": 2,
+    "seconds": 40.71,
+    "exit": 0,
+    "cpu": 137.2,
+    "memory": 513.0
+   },
+   {
+    "action": "docker-jvm",
+    "tool": "gradle",
+    "run": 1,
+    "seconds": 59.27,
+    "exit": 0,
+    "cpu": 181.1,
+    "memory": 911.0
+   },
+   {
+    "action": "docker-jvm",
+    "tool": "gradle",
+    "run": 2,
+    "seconds": 37.73,
+    "exit": 0,
+    "cpu": 0.0,
+    "memory": 0.0
+   },
+   {
+    "action": "docker-jvm",
+    "tool": "gradleNd",
+    "run": 1,
+    "seconds": 63.4,
+    "exit": 0,
+    "cpu": 248.0,
+    "memory": 629.0
+   },
+   {
+    "action": "docker-jvm",
+    "tool": "gradleNd",
+    "run": 2,
+    "seconds": 57.56,
+    "exit": 0,
+    "cpu": 35.6,
+    "memory": 778.0
+   },
+   {
+    "action": "docker-jvm",
+    "tool": "mill",
+    "run": 1,
+    "seconds": 77.82,
+    "exit": 0,
+    "cpu": 437.3,
+    "memory": 1337.0
+   },
+   {
+    "action": "docker-jvm",
+    "tool": "mill",
+    "run": 2,
+    "seconds": 53.89,
+    "exit": 0,
+    "cpu": 311.7,
+    "memory": 1439.0
+   },
+   {
+    "action": "docker-jvm",
+    "tool": "millNd",
+    "run": 1,
+    "seconds": 79.81,
+    "exit": 0,
+    "cpu": 497.4,
+    "memory": 1153.0
+   },
+   {
+    "action": "docker-jvm",
+    "tool": "millNd",
+    "run": 2,
+    "seconds": 77.44,
+    "exit": 0,
+    "cpu": 392.0,
+    "memory": 1842.0
+   },
+   {
+    "action": "docker-jib",
+    "tool": "maven",
+    "run": 1,
+    "seconds": 61.5,
+    "exit": 0,
+    "cpu": 264.9,
+    "memory": 714.0
+   },
+   {
+    "action": "docker-jib",
+    "tool": "maven",
+    "run": 2,
+    "seconds": 50.7,
+    "exit": 0,
+    "cpu": 187.7,
+    "memory": 643.0
+   },
+   {
+    "action": "docker-jib",
+    "tool": "jeka",
+    "run": 1,
+    "seconds": 47.41,
+    "exit": 0,
+    "cpu": 139.4,
+    "memory": 392.0
+   },
+   {
+    "action": "docker-jib",
+    "tool": "jeka",
+    "run": 2,
+    "seconds": 42.06,
+    "exit": 0,
+    "cpu": 118.9,
+    "memory": 447.0
+   },
+   {
+    "action": "docker-jib",
+    "tool": "gradle",
+    "run": 1,
+    "seconds": 49.93,
+    "exit": 0,
+    "cpu": 136.8,
+    "memory": 323.0
+   },
+   {
+    "action": "docker-jib",
+    "tool": "gradle",
+    "run": 2,
+    "seconds": 50.8,
+    "exit": 0,
+    "cpu": 222.0,
+    "memory": 392.0
+   },
+   {
+    "action": "docker-jib",
+    "tool": "gradleNd",
+    "run": 1,
+    "seconds": 67.62,
+    "exit": 0,
+    "cpu": 242.9,
+    "memory": 664.0
+   },
+   {
+    "action": "docker-jib",
+    "tool": "gradleNd",
+    "run": 2,
+    "seconds": 62.9,
+    "exit": 0,
+    "cpu": 102.7,
+    "memory": 776.0
+   },
+   {
+    "action": "docker-jib",
+    "tool": "mill",
+    "run": 1,
+    "seconds": 57.07,
+    "exit": 0,
+    "cpu": 328.1,
+    "memory": 1617.0
+   },
+   {
+    "action": "docker-jib",
+    "tool": "mill",
+    "run": 2,
+    "seconds": 53.29,
+    "exit": 0,
+    "cpu": 343.8,
+    "memory": 1656.0
+   },
+   {
+    "action": "docker-jib",
+    "tool": "millNd",
+    "run": 1,
+    "seconds": 76.91,
+    "exit": 0,
+    "cpu": 403.3,
+    "memory": 1851.0
+   },
+   {
+    "action": "docker-jib",
+    "tool": "millNd",
+    "run": 2,
+    "seconds": 75.61,
+    "exit": 0,
+    "cpu": 439.4,
+    "memory": 2164.0
+   }
+  ],
+  "images": {
+   "maven": {
+    "docker-jvm": 344.0,
+    "docker-jib": 375.0
+   },
+   "jeka": {
+    "docker-jvm": 260.0,
+    "docker-jib": 375.0
+   },
+   "gradle": {
+    "docker-jvm": 344.0,
+    "docker-jib": 375.0
+   },
+   "mill": {
+    "docker-jvm": 375.0,
+    "docker-jib": 375.0
+   }
+  },
+  "imageSizeKind": "unpacked",
+  "imagesCompressed": {
+   "maven": {
+    "docker-jvm": 127.0,
+    "docker-jib": 142.0
+   },
+   "jeka": {
+    "docker-jvm": 104.0,
+    "docker-jib": 142.0
+   },
+   "gradle": {
+    "docker-jvm": 127.0,
+    "docker-jib": 142.0
+   },
+   "mill": {
+    "docker-jvm": 143.0,
+    "docker-jib": 142.0
+   }
+  },
+  "imagesDocker": {
+   "maven": {
+    "docker-jvm": 343.0,
+    "docker-jib": 370.0
+   },
+   "jeka": {
+    "docker-jvm": 265.0,
+    "docker-jib": 370.0
+   },
+   "gradle": {
+    "docker-jvm": 343.0,
+    "docker-jib": 370.0
+   },
+   "mill": {
+    "docker-jvm": 370.0,
+    "docker-jib": 370.0
+   }
+  },
+  "nativeBinaries": {},
+  "smoke": {
+   "maven": {
+    "jar": "OK",
+    "docker-jvm": "OK",
+    "docker-jib": "OK"
+   },
+   "jeka": {
+    "jar": "OK",
+    "docker-jvm": "OK",
+    "docker-jib": "OK"
+   },
+   "gradle": {
+    "jar": "OK",
+    "docker-jvm": "OK",
+    "docker-jib": "OK"
+   },
+   "mill": {
+    "jar": "OK",
+    "docker-jvm": "OK",
+    "docker-jib": "OK"
+   }
+  }
+ },
  "buildFiles": {
   "pom.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<project xmlns=\"http://maven.apache.org/POM/4.0.0\"\n    xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n    xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">\n\n    <modelVersion>4.0.0</modelVersion>\n\n    <parent>\n        <groupId>org.springframework.boot</groupId>\n        <artifactId>spring-boot-starter-parent</artifactId>\n        <version>4.2.0</version>\n    </parent>\n\n    <groupId>org.github.djeang</groupId>\n    <artifactId>benchmark-maven</artifactId>\n    <version>0.0.1-SNAPSHOT</version>\n\n    <dependencies>\n        <dependency>\n            <groupId>org.springframework.boot</groupId>\n            <artifactId>spring-boot-starter-webmvc</artifactId>\n        </dependency>\n        <dependency>\n            <groupId>org.springframework.boot</groupId>\n            <artifactId>spring-boot-starter-graphql</artifactId>\n        </dependency>\n        <dependency>\n            <groupId>org.springframework.boot</groupId>\n            <artifactId>spring-boot-starter-test</artifactId>\n            <scope>test</scope>\n        </dependency>\n        <dependency>\n            <groupId>org.springdoc</groupId>\n            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>\n            <version>3.2.1</version>\n        </dependency>\n    </dependencies>\n\n    <build>\n        <plugins>\n            <plugin>\n                <groupId>org.graalvm.buildtools</groupId>\n                <artifactId>native-maven-plugin</artifactId>\n                <configuration>\n                    <skipNativeTests>true</skipNativeTests>\n                    <!-- The repository's springdoc metadata (3.0.3, picked for 3.2.1) breaks logging at startup of\n                         the macOS executable (NoClassDefFoundError: org.slf4j.MarkerFactory); same exclusion in the 3 builds -->\n                    <metadataRepository>\n                        <dependencies>\n                            <dependency>\n                                <groupId>org.springdoc</groupId>\n                                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>\n                                <excluded>true</excluded>\n                            </dependency>\n                        </dependencies>\n                    </metadataRepository>\n                </configuration>\n            </plugin>\n            <plugin>\n                <groupId>org.springframework.boot</groupId>\n                <artifactId>spring-boot-maven-plugin</artifactId>\n            </plugin>\n            <plugin>\n                <groupId>com.google.cloud.tools</groupId>\n                <artifactId>jib-maven-plugin</artifactId>\n                <version>3.5.3</version>\n                <configuration>\n                    <from>\n                        <image>eclipse-temurin:25-jre</image>\n                    </from>\n                </configuration>\n            </plugin>\n        </plugins>\n    </build>\n\n    <properties>\n        <java.version>25</java.version>\n    </properties>\n\n</project>",
   "jeka.properties": "jeka.version=0.11.79\njeka.java.version=25\n\njeka.kbean.default=project\n\njeka.classpath=dev.jeka:springboot-plugin dev.jeka:jib-plugin\n@springboot=on\n# Jib (JVM Docker image with Jib): same base image as in pom.xml and build.gradle\n@jib.baseImage=eclipse-temurin:25-jre\n# The repository's springdoc metadata (3.0.3, picked for 3.2.1) breaks logging at startup of the macOS\n# executable (NoClassDefFoundError: org.slf4j.MarkerFactory); same exclusion in the 3 builds\n@native.metadataRepoExcludedModules=org.springdoc:springdoc-openapi-starter-webmvc-ui",

@@ -5,8 +5,8 @@ up to JVM and native Docker images?
 
 > [!IMPORTANT]
 > **Status: new campaign run on 2026-12-10** with Java 25, Spring Boot 4.2.0, Maven 3.10.2, JeKa 0.11.79,
-> Gradle 9.9.3 and Mill 1.4.1: macOS workstation, fresh sandbox and GitHub Actions. The Windows workstation is still to run
-> (see [Run plan](#-run-plan)).
+> Gradle 9.9.3 and Mill 1.4.1: macOS workstation, fresh sandbox and GitHub Actions; Windows workstation on 2026-12-11
+> (without the native builds, see [Run plan](#-run-plan)).
 > The results are also published as a report: <https://jeka-dev.github.io/benchmark-jeka-maven-gradle/>
 > (source: `docs/index.html`).
 > The previous results (Java 21, Maven 3.9.9, JeKa 0.11.12, Gradle 8.12, Spring Boot 3.4.1) are kept
@@ -185,7 +185,7 @@ Notes:
   Local results measured on Windows (their `env.txt` says so; `local` names them `local-windows-<date>`) fill the
   report's Windows figures instead: run `report` on the Windows machine itself, since `bench-results/` is not committed.
   Both workstations must run the same bench (same commit without uncommitted change, same tool versions, same measured
-  actions): `report` leaves out, or refuses, a Windows run that differs, and says why. A new macOS campaign therefore
+  actions, except the native builds, which the Windows workstation does not measure): `report` leaves out, or refuses, a Windows run that differs, and says why. A new macOS campaign therefore
   moves the Windows figures to *Previous campaign* until Windows is measured again.
   A new campaign moves the current figures to its *Previous campaign* section.
 - **Gradle native executable**: `nativeCompile` is incremental, so a second warm run is `UP-TO-DATE` and measures
@@ -227,24 +227,26 @@ Notes:
    then one native Docker build per tool. Run the app image once to check it starts.
 5. ✅ **Local, macOS** (Apple M4 Pro, 48 GB): `./jeka bench: local` (Maven, JeKa, Gradle and Gradle `--no-daemon`, warm,
    all actions). Done on 2026-12-10, on commit `9956cfc`, which Windows must use too.
-6. **Local, Windows** (Intel i7-1165G7, 16 GB): the **same bench** as macOS. Both workstations run `./jeka bench: local`
-   (Windows: `.\jeka.ps1 bench: local`) with all actions (no `actions=`), on the same pushed commit with no uncommitted
+6. ✅ **Local, Windows** (Intel i7-1165G7, 16 GB): done on 2026-12-11, on commit `9956cfc`. The **same bench** as macOS,
+   except the native builds (`native`, `docker-native`), which `bench: local` skips on Windows and `report` leaves out
+   of the comparison. Both workstations run `./jeka bench: local`
+   (Windows: `.\jeka.ps1 bench: local`) with the default actions (no `actions=`), on the same pushed commit with no uncommitted
    change, so with the same build files, wrappers and tool versions. `report` checks it: a Windows run that differs
    (versions, commit, uncommitted changes, an action not measured or a command that failed) is left out of the report,
    or refused on the Windows machine, with the list of differences. Order: macOS `local`, then `report` there and commit
    `docs/data.json`; pull it on Windows, run `.\jeka.ps1 bench: local`, then `.\jeka.ps1 bench: report`, which only
    updates the Windows figures, and commit `docs/data.json` again; clear `pending` in `docs/report-notes.json`.
-   Windows needs Docker Desktop started, `GRAALVM_HOME` unset or on GraalVM 25, and the Visual Studio C++ build tools
-   (for `native-image`).
+   Windows needs Docker Desktop started and `GRAALVM_HOME` unset or on GraalVM 25 (the Visual Studio C++ build tools
+   only for a native build asked for with `actions=`).
 7. ✅ **Fresh sandbox**: `./jeka bench: agent` on the macOS workstation (Docker Desktop resources noted with the results).
 8. ✅ **CI**: trigger `zero-cache` once, and `global-caches` once to fill the cache and once more to measure
    (when the build files have not changed since the last run, the cache already exists and one trigger is enough).
    Read each run with `./jeka bench: runIds=<run-id> ciReport`.
 9. ✅ **Report**: `./jeka bench: runIds="<global-caches run> <zero-cache run>" report`, then review the summary and takeaways in
    `docs/report-notes.json`; preview with `python3 -m http.server -d docs`.
-10. ✅ (except Windows) **Jib**: measure the *JVM Docker image with Jib* action (Maven, JeKa and Gradle), added after the
+10. ✅ **Jib**: measure the *JVM Docker image with Jib* action (Maven, JeKa and Gradle), added after the
     2026-12-01 campaign, in every context except the fresh sandbox.
-11. ✅ (except Windows) Fill in the tables below (with image sizes and their base image), then rewrite the observations
+11. ✅ Fill in the tables below (with image sizes and their base image), then rewrite the observations
    from the new figures only.
 
 ---
@@ -292,18 +294,28 @@ actions and much faster for JVM Docker images, as it generates a Dockerfile inst
 </details>
 
 ### Windows workstation, warm
-**Specs:** 11th Gen Intel Core i7-1165G7, 16 GB RAM
+**Specs:** 11th Gen Intel Core i7-1165G7, 16 GB RAM, Windows 11. Measured on 2026-12-11 with `.\jeka.ps1 bench: local`,
+on the same commit and tool versions as macOS.
 
-| Action                                  | Maven | JeKa | Gradle (with daemon) | Gradle (no daemon) | Mill (with daemon) | Mill (no daemon) |
-|-----------------------------------------|-------|------|----------------------|--------------------|--------------------|------------------|
-| Help (start-up)                         | –     | –    | –                    | –                  | –                  | –                |
-| Clean                                   | –     | –    | –                    | –                  | –                  | –                |
-| Compile                                 | –     | –    | –                    | –                  | –                  | –                |
-| Build JAR from scratch (incl. tests)    | –     | –    | –                    | –                  | –                  | –                |
-| Native executable from compiled classes | –     | –    | –                    | –                  | –                  | –                |
-| JVM Docker image from scratch           | –     | –    | –                    | –                  | –                  | –                |
-| JVM Docker image with Jib               | –     | –    | –                    | –                  | –                  | –                |
-| Native Docker image from scratch        | –     | –    | –                    | –                  | –                  | –                |
+| Action                                  | Maven  | JeKa   | Gradle (with daemon) | Gradle (no daemon) | Mill (with daemon) | Mill (no daemon) |
+|-----------------------------------------|--------|--------|----------------------|--------------------|--------------------|------------------|
+| Help (start-up)                         | 0.68s  | 0.85s  | 0.80s                | 0.74s              | 1.10s              | 1.48s            |
+| Clean                                   | 2.85s  | 1.11s  | 1.21s                | 8.12s              | 1.06s              | 4.69s            |
+| Compile                                 | 6.11s  | 4.04s  | 3.65s                | 12.77s             | 4.70s              | 10.33s           |
+| Build JAR from scratch (incl. tests)    | 20.09s | 16.58s | 19.31s               | 31.73s             | 30.21s             | 37.92s           |
+| Native executable from compiled classes | –      | –      | –                    | –                  | –                  | –                |
+| JVM Docker image from scratch           | 1m 19s | 40.71s | 37.73s               | 57.56s             | 53.89s             | 1m 17s           |
+| JVM Docker image with Jib               | 50.70s | 42.06s | 50.80s               | 1m 3s              | 53.29s             | 1m 16s           |
+| Native Docker image from scratch        | –      | –      | –                    | –                  | –                  | –                |
+
+Takeaways: from compile to the Docker images, this laptop is 2 to 8 times slower than the macOS workstation, and the
+order changes: JeKa is fastest to
+build the JAR (16.6 s, against 19.3 s for Gradle (with daemon), 20.1 s for Maven and 30.2 s for Mill (with daemon)) and
+the image with Jib; Gradle (with daemon) to compile and to build the JVM Docker image (37.7 s, against 40.7 s for JeKa).
+Going without the daemon costs Gradle 7 to 12 s on clean, compile and the JAR, and Mill 4 to 8 s.
+The native builds are not measured on Windows: they need the Visual Studio C++ tools and most of the memory of a
+16 GB machine running Docker, and two of them do not work yet (Mill's native-image command exceeds the Windows
+command-line limit; Gradle's executable starts without its GraphQL schema).
 
 <details>
 <summary>Previous run (JeKa 0.11.12, Maven 3.9.9, Gradle 8.12, Boot 3.4.1, Java 21)</summary>

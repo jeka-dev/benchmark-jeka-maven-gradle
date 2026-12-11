@@ -19,8 +19,8 @@ public class BenchKBean extends KBean {
     @JkDoc("Results folder of 'local' and 'agent'. Default: bench-results/local-<date> or bench-results/agent-<date>.")
     public String out;
 
-    @JkDoc("Actions run by 'local', comma separated. Default: all of clean, compile, jar, native, docker-jvm, "
-            + "docker-jib, docker-native.")
+    @JkDoc("Actions run by 'local', comma separated. Default: all of help, clean, compile, jar, native, docker-jvm, "
+            + "docker-jib, docker-native; on Windows, all but native and docker-native.")
     public String actions;
 
     @JkDoc("Sessions per tool run by 'agent', each in new containers.")

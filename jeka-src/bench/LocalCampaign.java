@@ -48,10 +48,22 @@ final class LocalCampaign {
         this.resources = out.resolve("resources.tsv");
     }
 
-    /** Parses the 'actions' option: comma or space separated, empty for all. */
+    /**
+     * Actions the Windows workstation does not measure: the native builds. On Windows they need the MSVC toolchain,
+     * take most of the memory of a 16 GB machine running Docker, and do not all work (Mill's native-image command
+     * exceeds the Windows command-line limit, Gradle's executable starts without its GraphQL schema). Report leaves
+     * them out of the Windows figures and of the comparison with the main workstation.
+     */
+    static final Set<String> NOT_ON_WINDOWS = Set.of("native", "docker-native");
+
+    /** Parses the 'actions' option: comma or space separated, empty for all (on Windows, all but NOT_ON_WINDOWS). */
     static Set<String> actions(String option) {
         if (option == null || option.isBlank()) {
-            return new LinkedHashSet<>(ACTIONS);
+            Set<String> all = new LinkedHashSet<>(ACTIONS);
+            if (Sys.WINDOWS) {
+                all.removeAll(NOT_ON_WINDOWS);
+            }
+            return all;
         }
         Set<String> result = new LinkedHashSet<>(Arrays.asList(option.trim().split("[,\\s]+")));
         for (String a : result) {
@@ -75,7 +87,7 @@ final class LocalCampaign {
         }
         // On Windows, native-image needs the MSVC toolchain (cl.exe, link.exe, INCLUDE, LIB): the environment of an
         // "x64 Native Tools" prompt, given to the builds of all tools.
-        Map<String, String> msvc = Sys.WINDOWS ? msvcEnvironment() : Map.of();
+        Map<String, String> msvc = Sys.WINDOWS && actions.contains("native") ? msvcEnvironment() : Map.of();
         // Windows variable names ignore case ('Path' from Explorer, 'PATH' from Git Bash): one PATH entry only.
         String msvcPath = msvc.entrySet().stream().filter(e -> e.getKey().equalsIgnoreCase("PATH"))
                 .map(Map.Entry::getValue).findFirst().orElse(null);
