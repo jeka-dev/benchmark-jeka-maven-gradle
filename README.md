@@ -4,9 +4,9 @@ How long do Maven, JeKa, Gradle and Mill take to build the same Spring Boot appl
 up to JVM and native Docker images?
 
 > [!IMPORTANT]
-> **Status: new campaign run on 2026-12-10** with Java 25, Spring Boot 4.2.0, Maven 3.10.2, JeKa 0.11.79,
-> Gradle 9.9.3 and Mill 1.4.1: macOS workstation, fresh sandbox and GitHub Actions; Windows workstation on 2026-12-11
-> (without the native builds, see [Run plan](#-run-plan)).
+> **Status: new campaign run on 2026-12-14** with Java 25, Spring Boot 4.2.0, Maven 3.10.2, JeKa 0.11.81,
+> Gradle 9.9.3 and Mill 1.4.1: macOS workstation, fresh sandbox and GitHub Actions. The Windows workstation figures
+> below are still those of 2026-12-11 with JeKa 0.11.79 (without the native builds, see [Run plan](#-run-plan)).
 > The results are also published as a report: <https://jeka-dev.github.io/benchmark-jeka-maven-gradle/>
 > (source: `docs/index.html`).
 > The previous results (Java 21, Maven 3.9.9, JeKa 0.11.12, Gradle 8.12, Spring Boot 3.4.1) are kept
@@ -227,8 +227,9 @@ Notes:
 4. ✅ **Smoke test** each tool: `./mvnw clean package`, `./jeka project: build`, `./gradlew clean build -PdisableNative`,
    then one native Docker build per tool. Run the app image once to check it starts.
 5. ✅ **Local, macOS** (Apple M4 Pro, 48 GB): `./jeka bench: local` (Maven, JeKa, Gradle and Gradle `--no-daemon`, warm,
-   all actions). Done on 2026-12-10, on commit `9956cfc`, which Windows must use too.
-6. ✅ **Local, Windows** (Intel i7-1165G7, 16 GB): done on 2026-12-11, on commit `9956cfc`. The **same bench** as macOS,
+   all actions). Done on 2026-12-14, on commit `5b4486f`, which Windows must use too.
+6. ⏳ **Local, Windows** (Intel i7-1165G7, 16 GB): to rerun on commit `5b4486f` (last done on 2026-12-11, on commit
+   `9956cfc`, with JeKa 0.11.79). The **same bench** as macOS,
    except the native builds (`native`, `docker-native`), which `bench: local` skips on Windows and `report` leaves out
    of the comparison. Both workstations run `./jeka bench: local`
    (Windows: `.\jeka.ps1 bench: local`) with the default actions (no `actions=`), on the same pushed commit with no uncommitted
@@ -255,23 +256,24 @@ Notes:
 ## 📈 Results
 
 ### macOS workstation, warm
-**Specs:** Apple M4 Pro, 48 GB RAM, macOS 26.6.2. Measured on 2026-12-10 with `./jeka bench: local`.
+**Specs:** Apple M4 Pro, 48 GB RAM, macOS 26.6.2. Measured on 2026-12-14 with `./jeka bench: local`.
 
 | Action                                  | Maven  | JeKa   | Gradle (with daemon) | Gradle (no daemon) | Mill (with daemon) | Mill (no daemon) |
 |-----------------------------------------|--------|--------|----------------------|--------------------|--------------------|------------------|
-| Help (start-up)                         | 0.16s  | 0.17s  | 0.26s                | 0.26s              | 0.05s              | 0.30s            |
-| Clean                                   | 0.79s  | 0.24s  | 0.40s                | 6.20s              | 0.08s              | 1.10s            |
-| Compile                                 | 1.70s  | 1.15s  | 0.88s                | 7.23s              | 1.00s              | 2.81s            |
-| Build JAR from scratch (incl. tests)    | 5.35s  | 4.93s  | 3.91s                | 11.03s             | 7.15s              | 9.85s            |
-| Native executable from compiled classes | 1m 22s | 1m 17s | 1m 16s               | 1m 23s             | 1m 17s             | 1m 20s           |
-| JVM Docker image from scratch           | 13.30s | 5.64s  | 8.50s                | 15.40s             | 7.25s              | 9.69s            |
-| JVM Docker image with Jib               | 8.38s  | 8.06s  | 6.55s                | 13.97s             | 7.03s              | 9.69s            |
-| Native Docker image from scratch        | 1m 18s | 1m 9s  | 1m 22s               | 1m 23s             | –                  | –                |
+| Help (start-up)                         | 0.16s  | 0.15s  | 0.26s                | 0.26s              | 0.05s              | 0.30s            |
+| Clean                                   | 0.86s  | 0.23s  | 0.40s                | 6.08s              | 0.08s              | 1.11s            |
+| Compile                                 | 1.72s  | 1.03s  | 0.88s                | 7.33s              | 1.07s              | 2.83s            |
+| Build JAR from scratch (incl. tests)    | 5.41s  | 4.35s  | 3.96s                | 11.15s             | 7.06s              | 9.90s            |
+| Native executable from compiled classes | 1m 22s | 1m 20s | 1m 17s               | 1m 25s             | 1m 19s             | 1m 21s           |
+| JVM Docker image from scratch           | 13.89s | 5.01s  | 8.78s                | 15.75s             | 7.31s              | 10.00s           |
+| JVM Docker image with Jib               | 8.69s  | 7.50s  | 6.53s                | 14.47s             | 7.07s              | 9.99s            |
+| Native Docker image from scratch        | 1m 21s | 1m 9s  | 1m 13s               | 1m 22s             | –                  | –                |
 
 Takeaways: Gradle (with daemon) is fastest to compile, to build the JAR and to build an image with Jib; Mill (with
-daemon) on the help and on clean. JeKa is fastest on the JVM Docker image (5.6 s, against 7.3 s for Mill (with
-daemon), 8.5 s for Gradle (with daemon) and 13.3 s for Maven): JeKa and Mill write a Dockerfile, Maven and Gradle run
-Paketo buildpacks. Native executables are close (76 to 82 s with every tool's default mode): GraalVM does the work.
+daemon) on the help and on clean. JeKa is fastest on the JVM Docker image (5.0 s, against 7.3 s for Mill (with
+daemon), 8.8 s for Gradle (with daemon) and 13.9 s for Maven): JeKa and Mill write a Dockerfile, Maven and Gradle run
+Paketo buildpacks. JeKa 0.11.81 gained up to 0.6 s over 0.11.79, mostly from a faster wrapper start-up.
+Native executables are close (77 to 82 s with every tool's default mode): GraalVM does the work.
 Going without the daemon costs Gradle 6 to 7 s on the short actions, and Mill 1 to 3 s.
 
 By default, Mill splits the tests over several JVMs (14 here), which costs more than it saves on this short test
@@ -296,7 +298,8 @@ actions and much faster for JVM Docker images, as it generates a Dockerfile inst
 
 ### Windows workstation, warm
 **Specs:** 11th Gen Intel Core i7-1165G7, 16 GB RAM, Windows 11. Measured on 2026-12-11 with `.\jeka.ps1 bench: local`,
-on the same commit and tool versions as macOS.
+on commit `9956cfc` with JeKa 0.11.79, the versions of the previous macOS campaign: a rerun with JeKa 0.11.81 is
+pending.
 
 | Action                                  | Maven  | JeKa   | Gradle (with daemon) | Gradle (no daemon) | Mill (with daemon) | Mill (no daemon) |
 |-----------------------------------------|--------|--------|----------------------|--------------------|--------------------|------------------|
@@ -338,22 +341,23 @@ slower than on macOS, making a native Docker build cheaper than a local native e
 
 | Action                                  | global-caches<br>Maven / JeKa / Gradle (with daemon) / Mill (with daemon) | zero-cache<br>Maven / JeKa / Gradle (with daemon) / Mill (with daemon) |
 |-----------------------------------------|---------------------------------------------------------------------------|------------------------------------------------------------------------|
-| Build JAR from scratch (incl. tests)    | 11s / 10s / 9s / 14s                                                      | 18s / 15s / 35s / 34s                                                  |
-| Native executable from compiled classes | 5m 51s / 5m 40s / 5m 36s / 5m 48s                                         | 5m 47s / 5m 41s / 5m 58s / 6m 13s                                      |
-| JVM Docker image from scratch           | 31s / 13s / 18s / 14s                                                     | 1m 19s / 19s / 1m 23s / 36s                                            |
-| JVM Docker image with Jib               | 14s / 13s / 10s / 14s                                                     | 23s / 19s / 39s / 36s                                                  |
-| Native Docker image from scratch        | 3m 47s / 3m 48s / 3m 44s / –                                              | 4m 39s / 3m 46s / 4m 51s / –                                           |
+| Build JAR from scratch (incl. tests)    | 12s / 10s / 10s / 15s                                                     | 16s / 12s / 35s / 32s                                                  |
+| Native executable from compiled classes | 6m 8s / 5m 54s / 5m 45s / 6m 3s                                           | 5m 37s / 5m 26s / 5m 34s / 5m 53s                                      |
+| JVM Docker image from scratch           | 31s / 14s / 17s / 16s                                                     | 53s / 15s / 1m 0s / 33s                                                |
+| JVM Docker image with Jib               | 15s / 13s / 12s / 15s                                                     | 21s / 16s / 34s / 33s                                                  |
+| Native Docker image from scratch        | 4m 17s / 3m 52s / 3m 54s / –                                              | 3m 59s / 3m 23s / 4m 8s / –                                            |
 
-Median of 3 jobs; runs [48503480801](https://github.com/jeka-dev/benchmark-jeka-maven-gradle/actions/runs/48503480801)
-(global-caches) and [48495119222](https://github.com/jeka-dev/benchmark-jeka-maven-gradle/actions/runs/48495119222)
-(zero-cache), on 2026-12-10.
+Median of 3 jobs; runs [49282350968](https://github.com/jeka-dev/benchmark-jeka-maven-gradle/actions/runs/49282350968)
+(global-caches) and [49263156709](https://github.com/jeka-dev/benchmark-jeka-maven-gradle/actions/runs/49263156709)
+(zero-cache), on 2026-12-14. The runners vary: within one run, the native executable took 5 to 7 minutes depending on
+the job, so compare tools within a column rather than across campaigns.
 
-Takeaways: with global caches, Gradle (with daemon) is fastest on the JAR and with Jib, JeKa and Mill (with daemon)
-build the JVM Docker image in 13 and 14 s against 18 s for Gradle (with daemon) and 31 s for Maven, and native builds
-are within 5 % of each other. With no cache at all, JeKa is fastest on every action: its JVM Docker image takes about
-half the time of Mill (with daemon) and a quarter of the time of Maven and Gradle (with daemon), its JAR build less
-than half the time of Gradle (with daemon) and Mill (with daemon), and its native Docker image about 20 % less than
-the others. On the native executable, the tools are within 10 %, less than the difference between runners.
+Takeaways: with global caches, Gradle (with daemon) and JeKa are fastest on the JAR, Gradle (with daemon) with Jib;
+JeKa builds the JVM Docker image in 14 s against 16 s for Mill (with daemon), 17 s for Gradle (with daemon) and 31 s
+for Maven, and native builds are within 11 % of each other. With no cache at all, JeKa is fastest on every action: its
+JVM Docker image takes less than half the time of Mill (with daemon) and less than a third of the time of Maven and
+Gradle (with daemon), its JAR build less than half the time of Gradle (with daemon) and Mill (with daemon), and its
+native Docker image 15 to 18 % less than the others. On the native executable, the tools are within 10 %, less than the difference between runners.
 
 <details>
 <summary>Previous run, global caches only (JeKa 0.11.12, Maven 3.9.9, Gradle 8.12, Boot 3.4.1, Java 21)</summary>
@@ -371,20 +375,21 @@ faster for JVM images, partly because it pulls fewer Docker images.
 
 ### Fresh sandbox (AI agents)
 **Host:** Apple M4 Pro, Docker Desktop VM (14 CPUs, 8 GB), `eclipse-temurin:25-jdk` sandbox.
-Median of 3 sessions: duration in seconds, then output size in lines. Measured on 2026-12-10 with `./jeka bench: agent`.
+Median of 3 sessions: duration in seconds, then output size in lines. Measured on 2026-12-14 with `./jeka bench: agent`.
 
 | Step                                        | Maven | JeKa | Gradle (with daemon) | Mill (with daemon) | Output lines<br>Maven / JeKa / Gradle (with daemon) / Mill (with daemon) |
 |---------------------------------------------|-------|------|----------------------|--------------------|--------------------------------------------------------------------------|
-| `test`, cold (first command of the session) | 13.6  | 8.9  | 25.8                 | 18.9               | 1550 / 15 / 31 / 2383                                                    |
-| `test` again, nothing changed               | 3.6   | 2.7  | 0.6                  | 4.1                | 548 / 11 / 16 / 1863                                                     |
-| `test` after editing one class              | 4.8   | 4.5  | 3.1                  | 4.4                | 550 / 11 / 17 / 1863                                                     |
-| One test class                              | 1.3   | 0.6  | 0.9                  | 0.6                | 41 / 10 / 16 / 45                                                        |
-| `test`, quiet flag                          | 3.6   | 2.6  | 2.9                  | 4.0                | 395 / 0 / 6 / 1861                                                       |
+| `test`, cold (first command of the session) | 14.9  | 11.0 | 27.7                 | 19.7               | 1550 / 15 / 31 / 2383                                                    |
+| `test` again, nothing changed               | 3.7   | 0.2  | 0.6                  | 4.2                | 548 / 7 / 16 / 1863                                                      |
+| `test` after editing one class              | 5.0   | 4.0  | 3.1                  | 4.5                | 550 / 11 / 17 / 1863                                                     |
+| One test class                              | 1.4   | 0.6  | 0.9                  | 0.6                | 41 / 10 / 16 / 45                                                        |
+| `test`, quiet flag                          | 3.7   | 2.7  | 3.0                  | 4.0                | 395 / 0 / 6 / 1861                                                       |
 
-Takeaways: JeKa starts fastest in a new sandbox (8.9 s, against 13.6 s for Maven, 18.9 s for Mill (with daemon) and
-25.8 s for Gradle (with daemon); Gradle and Mill download their own distribution and start their daemon first). Gradle
-(with daemon) is fastest when code changes, and skips an unchanged test run entirely: it makes up for its slower start
-after about twelve edit-and-test cycles. JeKa and Mill (with daemon) are fastest on a single test class. JeKa prints
+Takeaways: JeKa starts fastest in a new sandbox (11.0 s, against 14.9 s for Maven, 19.7 s for Mill (with daemon) and
+27.7 s for Gradle (with daemon); Gradle and Mill download their own distribution and start their daemon first). The
+cold step downloads every dependency, so it depends on the network: it took 1 to 3 s longer with every tool than on
+2026-12-10. Gradle (with daemon) is fastest when code changes: it makes up for its slower start after about nineteen
+edit-and-test cycles. Gradle (with daemon) and, since 0.11.81, JeKa skip an unchanged test run entirely. JeKa and Mill (with daemon) are fastest on a single test class. JeKa prints
 the least on every step, and Mill the most, which matters for an agent that reads all of it.
 
 #### Tokens in a typical test loop
@@ -395,12 +400,12 @@ single test class, reading the whole output of each command. Computed from the s
 
 | Tokens read                   | Maven      | JeKa       | Gradle (with daemon) | Mill (with daemon) |
 |-------------------------------|------------|------------|----------------------|--------------------|
-| First test run                | ≈ 100k     | ≈ 228      | ≈ 406                | ≈ 67k              |
+| First test run                | ≈ 98k      | ≈ 228      | ≈ 406                | ≈ 67k              |
 | Each edit-and-test cycle      | ≈ 15k      | ≈ 156      | ≈ 260                | ≈ 53k              |
 | Each cycle, quiet flag (`-q`) | ≈ 12k      | 0          | ≈ 162                | ≈ 51k              |
 | Each single-class run         | ≈ 525      | ≈ 106      | ≈ 234                | ≈ 1.2k             |
-| **Whole loop**                | **≈ 254k** | **≈ 2.3k** | **≈ 4.2k**           | **≈ 601k**         |
-| Whole loop, quiet flag        | ≈ 221k     | ≈ 760      | ≈ 3.2k               | ≈ 580k             |
+| **Whole loop**                | **≈ 253k** | **≈ 2.3k** | **≈ 4.2k**           | **≈ 601k**         |
+| Whole loop, quiet flag        | ≈ 219k     | ≈ 760      | ≈ 3.2k               | ≈ 580k             |
 
 Takeaways: with Maven or Mill, the loop alone exceeds a 200k-token context window, mostly from the dependency
 downloads of the first run (Maven) and the tests' own Spring logs, which Maven's `-q` does not remove; Mill also
