@@ -105,6 +105,7 @@ class BaseDirResolver {
     $path = $this.cacheDir + "\git\" + $this.FolderName()
     if ([System.IO.Directory]::Exists($path)) {
       if ($this.updateFlag) {
+        MessageInfo "Deleting the cached clone $path, to clone $($this.SubstringBeforeHash()) again (-u option)"
         Remove-Item -Path $path -Recurse -Force -ErrorAction SilentlyContinue
         $this.GitClone($path)
       }
@@ -974,9 +975,9 @@ function ExecJekaEngine {
   $jekaDistrib = [JekaDistrib]::new($props, $cacheDir)
   $jekaJar = $jekaDistrib.GetJar()
   $classpath = "$baseDir\jeka-boot\*;$jekaJar"
-  $jekaOpts = $Env:JEKA_OPTS
+  $jekaOpts = if ($Env:JEKA_OPTS) { [Props]::ParseCommandLine($Env:JEKA_OPTS) } else { @() }
   $baseDirProp = "-Djeka.current.basedir=$baseDir"
-  & "$javaCmd" $jekaOpts "$baseDirProp" -cp "$classpath" "dev.jeka.core.tool.Main" $cmdLineArgs
+  & "$javaCmd" @jekaOpts "$baseDirProp" -cp "$classpath" "dev.jeka.core.tool.Main" $cmdLineArgs
 }
 
 function ReadJvmOptions{
