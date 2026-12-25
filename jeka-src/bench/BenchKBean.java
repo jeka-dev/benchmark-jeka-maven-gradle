@@ -1,7 +1,7 @@
 package bench;
 
+import dev.jeka.core.api.system.JkException;
 import dev.jeka.core.tool.JkDoc;
-import dev.jeka.core.tool.JkException;
 import dev.jeka.core.tool.KBean;
 
 import java.nio.file.Path;
