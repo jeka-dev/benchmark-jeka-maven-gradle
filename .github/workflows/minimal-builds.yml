@@ -1,0 +1,21 @@
+# Checks that the minimal builds quoted on https://jeka.dev build the application, with the same tests.
+name: minimal-builds
+on:
+  push:
+    paths: ['minimal-builds/**', 'sample-apps/taskboard/**', '.github/workflows/minimal-builds.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: '25'
+          distribution: 'graalvm'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Make JeKa use the installed GraalVM
+        run: echo "JEKA_JDK_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+      - run: ./minimal-builds/check.sh
