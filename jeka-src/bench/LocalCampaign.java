@@ -324,7 +324,8 @@ final class LocalCampaign {
 
     /** Starts the build output once and calls its API (see Smoke). Runs after the timed commands, never inside. */
     private void smoke(String action, String tool, String kind, String target) {
-        Smoke.Outcome outcome = Smoke.run(appDir, kind, target);
+        // The JARs run on the GraalVM the builds used, not on the JAVA_HOME this campaign was started with
+        Smoke.Outcome outcome = Smoke.run(appDir, kind, target, Path.of(env.get("JAVA_HOME")));
         Sys.write(out.resolve("logs").resolve("smoke_" + action + "_" + tool + ".log"), outcome.message() + "\n");
         String result = outcome.ok() ? "OK" : "FAILED";
         Sys.append(out.resolve("smoke.tsv"), action + "\t" + tool + "\t" + target + "\t" + result + "\n");

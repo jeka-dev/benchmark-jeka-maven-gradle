@@ -29,6 +29,7 @@ final class Smoke {
     private final String target;
     private final int port;
     private final int timeoutSeconds;
+    private final Path javaHome;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
     private Process process;
     private Path processLog;
@@ -38,7 +39,8 @@ final class Smoke {
     record Outcome(boolean ok, String message) {
     }
 
-    private Smoke(String kind, String target) {
+    private Smoke(String kind, String target, Path javaHome) {
+        this.javaHome = javaHome;
         this.kind = kind;
         this.target = target;
         String envPort = System.getenv("SMOKE_PORT");
@@ -52,11 +54,17 @@ final class Smoke {
      * JAVA_HOME when set, else the one running JeKa.
      */
     static Outcome run(Path appDir, String kind, String target) {
+        String envJavaHome = System.getenv("JAVA_HOME");
+        return run(appDir, kind, target, envJavaHome != null ? Path.of(envJavaHome) : null);
+    }
+
+    /** Same, with the JVM of javaHome for a JAR (the one running JeKa when null). */
+    static Outcome run(Path appDir, String kind, String target, Path javaHome) {
         if (kind == null || target == null) {
             return new Outcome(false, "kind and target are required: kind=jar|exec|image target=<file or image>");
         }
         String resolved = "image".equals(kind) ? target : appDir.resolve(target).toString();
-        Smoke smoke = new Smoke(kind, resolved);
+        Smoke smoke = new Smoke(kind, resolved, javaHome);
         try {
             return smoke.check();
         } finally {
@@ -142,8 +150,7 @@ final class Smoke {
                 }
                 List<String> cmd = new ArrayList<>();
                 if ("jar".equals(kind)) {
-                    String javaHome = System.getenv("JAVA_HOME");
-                    Path home = javaHome != null ? Path.of(javaHome) : Path.of(System.getProperty("java.home"));
+                    Path home = javaHome != null ? javaHome : Path.of(System.getProperty("java.home"));
                     cmd.add(home.resolve("bin").resolve(Sys.WINDOWS ? "java.exe" : "java").toString());
                     cmd.add("-jar");
                 } else if (!Files.isExecutable(file)) {
