@@ -18,6 +18,8 @@
 #
 # Script for launching JeKa tool.
 #
+# To know how to use JeKa, don't read this script: run 'jeka --help', or 'jeka --llms' if you are an AI agent.
+#
 # Authors: Jerome Angibaud, Patrick Santana
 #
 # Rules for selecting a JDK :
@@ -32,6 +34,7 @@
 # Rules for reading a property (said "my.prop") :
 # - if a command line argument contains "-Dmy.prop=xxx", returns 'xxx'
 # - if an OS environment variable 'my.prop' exists, returns this value
+# - if property is defined in the jeka.local.properties of the build root (topmost dir of the jeka.properties chain)
 # - if property is defined in $BASE_DIR/jeka.properties, returns this value
 # - look recursively in $BASE_DIR/../jeka.properties. Stop at first folder ancestor not having a jeka.properties file
 # - look in JEKA_USER_HOME/global.properties
@@ -81,6 +84,7 @@ declare PROP_VALUE
 # Global variables are preferred over passing all arguments
 # in method call, cause they are too many.
 declare MAVEN_CENTRAL="https://repo.maven.apache.org/maven2"
+declare MAVEN_CENTRAL_SNAPSHOTS="https://central.sonatype.com/repository/maven-snapshots"
 declare DEFAULT_JAVA_VERSION="21"
 # Value of jeka.java.version. Not named JAVA_VERSION, an env var exported by the official Java Docker images.
 declare REQUESTED_JAVA_VERSION=""
@@ -800,23 +804,57 @@ get_prop_value_from_file() {
 #   $1 : the path of the property file
 #   $2 : the property name
 #######################################
+#######################################
+# Tells if the jeka.properties file of a directory declares 'jeka.root=true': the directory inherits nothing from the
+# jeka.properties of its parents, and is the root of its build. Keeps FILE_PROP_VALUE unchanged.
+# Arguments:
+#   $1 : the directory
+#######################################
+is_declared_root() {
+  local saved="$FILE_PROP_VALUE"
+  local value
+  compute_FILE_PROP_VALUE "$1/jeka.properties" "jeka.root"
+  value="$FILE_PROP_VALUE"
+  if [ -z "$value" ]; then
+    compute_FILE_PROP_VALUE "$1/jeka.properties" "_jeka.root"
+    value="$FILE_PROP_VALUE"
+  fi
+  FILE_PROP_VALUE="$saved"
+  value="${value%"${value##*[![:space:]]}"}"
+  [ "$value" = "true" ] || [ "$value" = "TRUE" ] || [ "$value" = "True" ]
+}
+
 compute_FILE_PROP_VALUE() {
     local file=$1
-    local prefix="$2="
+    local key=$2
     FILE_PROP_VALUE=""
     if [ ! -f "$file" ]; then
         return 0
     fi
     local line
+    local rest
     local found=""
     while IFS= read -r line || [ -n "$line" ]; do
-        if [[ "$line" == "$prefix"* ]]; then
-            if [ -n "$found" ]; then
-                FILE_PROP_VALUE+=$'\n'
-            fi
-            FILE_PROP_VALUE+="${line#"$prefix"}"
-            found="true"
+        # Cheap test first: most lines don't hold the key
+        [[ "$line" == *"$key"* ]] || continue
+
+        # As java.util.Properties: 'key=value', 'key = value', 'key: value' or 'key value', possibly indented
+        line="${line#"${line%%[![:space:]]*}"}"
+        [[ "$line" == "$key"* ]] || continue
+        rest="${line#"$key"}"
+        if [[ "$rest" != [[:space:]=:]* ]]; then
+            continue  # another key starting with this one
         fi
+        rest="${rest#"${rest%%[![:space:]]*}"}"
+        if [[ "$rest" == [=:]* ]]; then
+            rest="${rest:1}"
+            rest="${rest#"${rest%%[![:space:]]*}"}"
+        fi
+        if [ -n "$found" ]; then
+            FILE_PROP_VALUE+=$'\n'
+        fi
+        FILE_PROP_VALUE+="$rest"
+        found="true"
     done < "$file"
     return 0
 }
@@ -887,6 +925,7 @@ get_prop_value_from_base_dir() {
 # Arguments:
 #   $1 : the base directory from where looking for jeka.properties file
 #   $2 : the property name
+#   $3 : 'nolocal' to skip jeka.local.properties (already looked at)
 #######################################
 compute_PROP_VALUE() {
   local base_dir=$1
@@ -915,16 +954,156 @@ compute_PROP_VALUE() {
     return 0
   fi
 
+  # Then in the jeka.local.properties of the build root
+  if [ "$3" != "nolocal" ]; then
+    local root_dir="$base_dir"
+    while ! is_declared_root "$root_dir" && [ -f "$root_dir/../jeka.properties" ]; do
+      root_dir="$root_dir/.."
+    done
+    compute_FILE_PROP_VALUE "$root_dir/jeka.local.properties" "$prop_name"
+    if [ -n "$FILE_PROP_VALUE" ]; then
+      PROP_VALUE="$FILE_PROP_VALUE"
+      return 0
+    fi
+  fi
+
   compute_FILE_PROP_VALUE "$base_dir/jeka.properties" "$prop_name"
   if [ -z "$FILE_PROP_VALUE" ]; then
     local parent_dir="$base_dir/.."
-    if [ -f "$parent_dir/jeka.properties" ]; then
-      compute_PROP_VALUE "$parent_dir" "$prop_name"
+    if ! is_declared_root "$base_dir" && [ -f "$parent_dir/jeka.properties" ]; then
+      compute_PROP_VALUE "$parent_dir" "$prop_name" "nolocal"
       return 0
     fi
     compute_FILE_PROP_VALUE "$GLOBAL_PROP_FILE" "$prop_name"
   fi
   PROP_VALUE="$FILE_PROP_VALUE"
+  return 0
+}
+
+#######################################
+# Replaces the '${NAME}' references of a value by the value of the property or environment variable NAME, as JeKa
+# does. An undefined reference is replaced by nothing, with a warning.
+# Globals:
+#   INTERPOLATED_VALUE (write)
+#   PROP_VALUE (write)
+# Arguments:
+#   $1 : the base directory from where looking for jeka.properties file
+#   $2 : the name of the property holding the value, for the warning
+#   $3 : the value
+#######################################
+compute_INTERPOLATED_VALUE() {
+  local base_dir=$1
+  local prop_name=$2
+  local value=$3
+  local result
+  local token
+  local pass=0
+  local ref_start='${'
+  local ref_end='}'
+  # Several passes, as a referenced value may hold references too; the limit stops cycles
+  while [[ "$value" == *"$ref_start"*"$ref_end"* && $pass -lt 10 ]]; do
+    result=""
+    while [[ "$value" == *"$ref_start"*"$ref_end"* ]]; do
+      result+="${value%%"$ref_start"*}"
+      value="${value#*"$ref_start"}"
+      token="${value%%"$ref_end"*}"
+      value="${value#*"$ref_end"}"
+      compute_PROP_VALUE "$base_dir" "$token"
+      if [ -z "$PROP_VALUE" ]; then
+        msg "Property '$prop_name' references '\${$token}' which is not defined: ignored."
+      fi
+      result+="$PROP_VALUE"
+    done
+    value="$result$value"
+    pass=$((pass + 1))
+  done
+  INTERPOLATED_VALUE="$value"
+}
+
+#######################################
+# Computes the repository to download the JeKa distribution from, and the Authorization header to send to it.
+# 'jeka.distrib.repo' prevails, with the credentials of 'jeka.repos.download'. Otherwise, it is the first repository
+# of 'jeka.repos.download': a URL, with the credentials of 'jeka.repos.download', or a name, with the URL and the
+# credentials of 'jeka.repos.<name>', as JeKa reads them.
+# Globals:
+#   DISTRIB_REPO (write)
+#   DISTRIB_AUTH_HEADER (write)
+# Arguments:
+#   $1 : the base directory from where looking for jeka.properties file
+#   $2 : the repository to use when none is configured
+#######################################
+compute_DISTRIB_REPO() {
+  local base_dir=$1
+  DISTRIB_REPO=$2
+  DISTRIB_AUTH_HEADER=""
+  local cred_prefix="jeka.repos.download"
+
+  compute_PROP_VALUE "$base_dir" "jeka.distrib.repo"
+  compute_INTERPOLATED_VALUE "$base_dir" "jeka.distrib.repo" "$PROP_VALUE"
+  local specific_repo
+  specific_repo=$(echo "$INTERPOLATED_VALUE" | xargs)
+  if [ -n "$specific_repo" ]; then
+    DISTRIB_REPO="$specific_repo"
+  else
+    compute_PROP_VALUE "$base_dir" "jeka.repos.download"
+    compute_INTERPOLATED_VALUE "$base_dir" "jeka.repos.download" "$PROP_VALUE"
+    local first_repo
+    first_repo=$(echo "$INTERPOLATED_VALUE" | cut -d',' -f1 | xargs)
+    if [[ "$first_repo" == http:* || "$first_repo" == https:* || "$first_repo" == file:* ]]; then
+      DISTRIB_REPO="$first_repo"
+    elif [ "$first_repo" == "mavenCentral" ]; then
+      DISTRIB_REPO="$MAVEN_CENTRAL"
+    elif [[ -n "$first_repo" && "$first_repo" != "jekaGithub" ]]; then
+      cred_prefix="jeka.repos.$first_repo"
+      compute_PROP_VALUE "$base_dir" "$cred_prefix"
+      compute_INTERPOLATED_VALUE "$base_dir" "$cred_prefix" "$PROP_VALUE"
+      DISTRIB_REPO=$(echo "$INTERPOLATED_VALUE" | xargs)
+      if [ -z "$DISTRIB_REPO" ]; then
+        msg "Property jeka.repos.download refers to repository '$first_repo', which is not defined."
+        msg "Define it with $cred_prefix=<url>, or set jeka.distrib.repo=<url>."
+        exit 1
+      fi
+    fi
+  fi
+
+  compute_PROP_VALUE "$base_dir" "$cred_prefix.headers.Authorization"
+  compute_INTERPOLATED_VALUE "$base_dir" "$cred_prefix.headers.Authorization" "$PROP_VALUE"
+  DISTRIB_AUTH_HEADER="$INTERPOLATED_VALUE"
+  if [ -z "$DISTRIB_AUTH_HEADER" ]; then
+    compute_PROP_VALUE "$base_dir" "$cred_prefix.username"
+    compute_INTERPOLATED_VALUE "$base_dir" "$cred_prefix.username" "$PROP_VALUE"
+    local repo_username="$INTERPOLATED_VALUE"
+    compute_PROP_VALUE "$base_dir" "$cred_prefix.password"
+    compute_INTERPOLATED_VALUE "$base_dir" "$cred_prefix.password" "$PROP_VALUE"
+    local repo_password="$INTERPOLATED_VALUE"
+    if [[ -n "$repo_username" && -n "$repo_password" ]]; then
+      DISTRIB_AUTH_HEADER="Basic $(echo -n "$repo_username:$repo_password" | base64 | tr -d '\n')"
+    fi
+  fi
+}
+
+#######################################
+# Reads the major Java version of a JDK from its 'release' file, without starting a process ('1.8' gives 8).
+# Globals:
+#   JDK_MAJOR_VERSION (write): empty if unknown
+# Arguments:
+#   $1 : the JDK home
+#######################################
+compute_JDK_MAJOR_VERSION() {
+  JDK_MAJOR_VERSION=""
+  local release_file="$1/release"
+  [ -f "$release_file" ] || return 0
+  local line
+  while IFS= read -r line || [ -n "$line" ]; do
+    if [[ "$line" == JAVA_VERSION=* ]]; then
+      local version="${line#JAVA_VERSION=}"
+      version="${version//\"/}"
+      version="${version#1.}"
+      version="${version%%[!0-9]*}"
+      JDK_MAJOR_VERSION="$version"
+      return 0
+    fi
+  done < "$release_file"
   return 0
 }
 
@@ -950,7 +1129,7 @@ get_java_version_from_props() {
 }
 
 #######################################
-# Splits a line in words, as the JeKa engine does (JkUtilsString.parseCommandline): spaces separate words,
+# Splits a line in words, as the JeKa engine does (StringUtils.parseCommandline): spaces separate words,
 # unless they are in single or double quotes, which are removed. Nothing else is interpreted.
 # Globals:
 #   SPLIT_WORDS (write)
@@ -1272,6 +1451,24 @@ assert_dir_exits() {
 }
 
 #######################################
+# Clones a single commit of a git repo: 'git clone' accepts branches and tags only.
+# Arguments:
+#   $1 : the git url
+#   $2 : the full hash of the commit
+#   $3 : the directory to create
+#######################################
+clone_commit() {
+  if ! { git init --quiet "$3" &&
+      git -C "$3" remote add origin "$1" &&
+      git -C "$3" fetch --quiet --no-tags --depth 1 origin "$2" &&
+      git -C "$3" -c advice.detachedHead=false checkout --quiet FETCH_HEAD; }; then
+    rm -rf "$3"   # otherwise, the next run would take it as the cached clone
+    echo "Can't get the commit $2 of $1" >&2
+    exit 1
+  fi
+}
+
+#######################################
 # Computes the base directory according the value of '-r' option.
 # If the -r refers to a git repo url, then returns the dir where the repo is cloned.
 # Global Vars:
@@ -1315,7 +1512,10 @@ compute_base_dir_from_resolved_remote_arg() {
   local git_tag
   git_tag=$(substring_after_hash "$remote_path")
   local branch_args=""
-  if [ "$git_tag" != "" ]; then
+  local is_commit=false
+  if [[ "$git_tag" =~ ^[0-9a-fA-F]{40}$ ]]; then
+    is_commit=true
+  elif [ "$git_tag" != "" ]; then
     branch_args="--branch $git_tag"
   fi
   local cache_dir_name
@@ -1327,15 +1527,25 @@ compute_base_dir_from_resolved_remote_arg() {
     rm -rf "$result"
     clone_msg="Cloning again"
   fi
-  if [ ! -d "$result" ]; then
+  # git clones into an empty directory, as the one a failed clone may leave
+  if [ ! -d "$result" ] || [ -z "$(ls -A "$result")" ]; then
       local quiet_flag="--quiet"
       if [ "$IS_VERBOSE" != "" ]; then
         quiet_flag=""
       fi
       info "$clone_msg $git_url into $result  ..."
-      # $quiet_flag and $branch_args are not doubled-quoted on purpose (they may contains 0 or 2 args)
-      # shellcheck disable=SC2086
-      git clone $quiet_flag -c advice.detachedHead=false --depth 1 $branch_args "$git_url" "$result"
+      if [ "$is_commit" == "true" ]; then
+        clone_commit "$git_url" "$git_tag" "$result"
+      else
+        # $quiet_flag and $branch_args are not doubled-quoted on purpose (they may contains 0 or 2 args)
+        # shellcheck disable=SC2086
+        if ! git clone $quiet_flag -c advice.detachedHead=false --depth 1 $branch_args "$git_url" "$result"; then
+          if [[ "$git_tag" =~ ^[0-9a-fA-F]{7,39}$ ]]; then
+            echo "If '$git_tag' is a commit, give its full hash (40 characters)." >&2
+          fi
+          exit 1
+        fi
+      fi
   else
       debug "Cache directory $result already exists. Won't clone or update."
   fi
@@ -1387,6 +1597,37 @@ compute_BASE_DIR() {
 }
 
 #######################################
+# Computes the version in the file names of a SNAPSHOT: 'master-SNAPSHOT' gives 'master-20261222.093000-1' in a
+# repository that stores its snapshots with timestamped file names, as its maven-metadata.xml says.
+# Globals:
+#   none
+# Arguments:
+#   $1 : the url of the directory of the version
+#   $2 : the version
+#   $3 : optional value of the Authorization header
+# Outputs:
+#   Write the version to stdout: the one passed when it isn't timestamped, or the metadata can't be read
+#######################################
+snapshot_file_version() {
+  local metadata=""
+  if [ -x "$(command -v curl)" ]; then
+    metadata=$(curl ${3:+ -H "Authorization: $3"} -sLf --retry 6 --max-time 60 "$1/maven-metadata.xml" 2>/dev/null)
+  elif [ -x "$(command -v wget)" ]; then
+    # No redirection with credentials: wget would send them to the host of the redirection
+    metadata=$(wget ${3:+ --max-redirect=0 --header "Authorization: $3"} -q -T 60 -O - "$1/maven-metadata.xml" 2>/dev/null)
+  fi
+  metadata=$(printf '%s' "$metadata" | tr -d ' \r\n\t')
+  if [[ "$metadata" =~ \<timestamp\>([0-9.]+)\</timestamp\> ]]; then
+    local timestamp=${BASH_REMATCH[1]}
+    if [[ "$metadata" =~ \<buildNumber\>([0-9]+)\</buildNumber\> ]]; then
+      echo "${2%-SNAPSHOT}-$timestamp-${BASH_REMATCH[1]}"
+      return 0
+    fi
+  fi
+  echo "$2"
+}
+
+#######################################
 # Computes the location of JeKa distribution directory according the JeKa version
 # used for the current BASE DIR. This may implies to download the distribution.
 # Global Vars:
@@ -1423,31 +1664,19 @@ compute_JEKA_DIST_DIR() {
         # select download repo
         local jeka_repo
         if [[ "$jeka_version" == *"-SNAPSHOT" ]]; then
-          jeka_repo="https://oss.sonatype.org/content/repositories/snapshots"
+          jeka_repo=$MAVEN_CENTRAL_SNAPSHOTS
         else
           jeka_repo=$MAVEN_CENTRAL
         fi
-        local distrib_repo
-        distrib_repo=$(get_prop_value_from_base_dir "$base_dir" "jeka.repos.download")
-        [ -n "$distrib_repo" ] && distrib_repo=$(echo "$distrib_repo" | cut -d',' -f1 | xargs)
-        [ -n "$distrib_repo" ] && jeka_repo=$distrib_repo
-
-        # A repository specific to the JeKa distribution prevails
-        local specific_distrib_repo
-        specific_distrib_repo=$(get_prop_value_from_base_dir "$base_dir" "jeka.distrib.repo")
-        [ -n "$specific_distrib_repo" ] && jeka_repo=$(echo "$specific_distrib_repo" | xargs)
-
-        local url=$jeka_repo/dev/jeka/jeka-core/$jeka_version/jeka-core-$jeka_version-distrib.zip
-        local auth_header=""
-        auth_header=$(get_prop_value_from_base_dir "$base_dir" "jeka.repos.download.headers.Authorization")
-        if [ -z "$auth_header" ]; then
-          repo_username=$(get_prop_value_from_base_dir "$base_dir" "jeka.repos.download.username")
-          repo_password=$(get_prop_value_from_base_dir "$base_dir" "jeka.repos.download.password")
-          if [[ -n "$repo_username" && -n "$repo_password" ]]; then
-            encoded_credentials=$(echo -n "$repo_username:$repo_password" | base64 | tr -d '\n')
-            auth_header="Basic $encoded_credentials"
-          fi
+        compute_DISTRIB_REPO "$base_dir" "$jeka_repo"
+        jeka_repo="${DISTRIB_REPO%/}"  # 'https://host/' would give 'https://host//dev/...'
+        local auth_header="$DISTRIB_AUTH_HEADER"
+        local version_url=$jeka_repo/dev/jeka/jeka-core/$jeka_version
+        local file_version=$jeka_version
+        if [[ "$jeka_version" == *"-SNAPSHOT" ]]; then
+          file_version=$(snapshot_file_version "$version_url" "$jeka_version" "$auth_header")
         fi
+        local url=$version_url/jeka-core-$file_version-distrib.zip
 
         # When set, the distribution is used only if it has this checksum
         local distrib_sha256
@@ -1468,10 +1697,12 @@ compute_JEKA_DIST_DIR() {
 
 ## Splits the JVM options of the JEKA_OPTS environment variable in words, as split_words does
 ## (quotes group words, e.g. JEKA_OPTS='-Xmx1g "-Dfoo=a b"').
+## JeKa runs with the C1 compiler only, as most commands are too short for C2 to pay off. The option comes first, so that
+## JEKA_OPTS can override it: the JVM keeps the last value.
 ## Returns value in JEKA_OPTS_ARGS
 compute_JEKA_OPTS_ARGS() {
   split_words "${JEKA_OPTS:-}"
-  JEKA_OPTS_ARGS=("${SPLIT_WORDS[@]}")
+  JEKA_OPTS_ARGS=("-XX:TieredStopAtLevel=1" "${SPLIT_WORDS[@]}")
 }
 
 ## Execute Jeka. Call `exec_jeka $base_dir`.
@@ -1728,8 +1959,18 @@ compute_JAVA_CMD() {
   if [ ! -x "$JAVA_CMD" ] ; then
     msg "Error: JAVA_HOME is not defined correctly (valued to $JAVA_HOME )."
     msg "  We cannot execute $JAVA_CMD" >&2
-    msg "  You can specify which JDK to use by setting JEKA_JDK environment variable."
+    msg "  You can specify which JDK to use by setting JEKA_JDK_HOME environment variable."
     exit 1
+  fi
+
+  # The JAVA_HOME of the user may be older than the Java version JeKa needs: say it, instead of a JVM crash
+  if [[ -z "$JEKA_JDK_HOME" && -z "$REQUESTED_JAVA_VERSION" && -n "$JAVA_HOME" ]]; then
+    compute_JDK_MAJOR_VERSION "$JAVA_HOME"
+    if [[ -n "$JDK_MAJOR_VERSION" && "$JDK_MAJOR_VERSION" -lt 21 ]]; then
+      msg "Error: JAVA_HOME points to Java $JDK_MAJOR_VERSION ($JAVA_HOME), but JeKa needs Java 21 or higher."
+      msg "  Set jeka.java.version=21 (or higher) in jeka.properties, or JEKA_JDK_HOME to a JDK 21+."
+      exit 1
+    fi
   fi
 
 }
@@ -1797,7 +2038,7 @@ execute_program_if_requested() {
     if [ -d "$BASE_DIR/src" ]; then
       build_cmd="project: pack pack.jarType=FAT pack.detectMainClass=true -Djeka.test.skip=true --stderr"
     else
-      build_cmd="base: pack -Djeka.test.skip=true --stderr"
+      build_cmd="jekasrc: pack -Djeka.test.skip=true --stderr"
     fi
   fi
 
@@ -1992,22 +2233,28 @@ if [[ "$CLEAN_JEKA_OUTPUT" == "true" ]] && [ -d "$BASE_DIR/jeka-output" ]; then
     rm -rf "$BASE_DIR/jeka-output"
 fi
 
-execute_program_if_requested
-
-compute_JAVA_CMD
-
-## Check java version
-if [[ -n "$REQUESTED_JAVA_VERSION" ]]; then
+## Check java version, before a JDK is downloaded: JeKa needs Java 21+, say it instead of a JVM crash
+## (JEKA_JDK_HOME, when set, is what runs JeKa)
+if [[ -z "$REQUESTED_JAVA_VERSION" ]]; then
+  compute_PROP_VALUE "$BASE_DIR" "$JEKA_VERSION_PROP_NAME"
+  REQUESTED_JAVA_VERSION="${PROP_VALUE// /}"
+fi
+if [[ -n "$REQUESTED_JAVA_VERSION" && -z "$JEKA_JDK_HOME" ]]; then
   JAVA_VERSION_MAJOR=$(echo "$REQUESTED_JAVA_VERSION" | cut -d'.' -f1)
 
   # Proceed only if the major version is numeric
   if [[ "$JAVA_VERSION_MAJOR" =~ ^[0-9]+$ ]]; then
     if [[ "$JAVA_VERSION_MAJOR" -lt 21 ]]; then
-      echo "Warning: jeka.java.version is set to $REQUESTED_JAVA_VERSION but 21 or greater is required since JeKa 0.11.56."
+      msg "Error: jeka.java.version is set to $REQUESTED_JAVA_VERSION, but JeKa needs Java 21 or higher."
+      msg "  Set jeka.java.version=21 (or higher). To compile a project for Java $JAVA_VERSION_MAJOR, set @project.javaVersion=$JAVA_VERSION_MAJOR."
+      exit 1
     fi
   fi
 fi
 
+execute_program_if_requested
+
+compute_JAVA_CMD
 
 ## When debugging we don't want to execute Jeka
 if [ -z "$DRY_RUN" ]; then
